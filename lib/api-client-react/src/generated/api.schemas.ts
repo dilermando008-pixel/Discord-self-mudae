@@ -8,3 +8,110 @@
 export interface HealthStatus {
   status: string;
 }
+
+export interface LoginRequest {
+  username: string;
+  password: string;
+}
+
+export interface LoginResponse {
+  success: boolean;
+  message: string;
+  token?: string;
+  username?: string;
+  isAdmin?: boolean;
+}
+
+export interface MessageResponse {
+  message: string;
+}
+
+export interface ErrorResponse {
+  error: string;
+}
+
+export interface UserInfo {
+  username: string;
+  isAdmin: boolean;
+  createdAt: string;
+}
+
+export interface UserListResponse {
+  users: UserInfo[];
+}
+
+export interface CreateUserRequest {
+  username: string;
+  password: string;
+  isAdmin?: boolean;
+}
+
+export interface BotStatus {
+  autoClaim: boolean;
+  autoGiro: boolean;
+  autoKL: boolean;
+  autoReact: boolean;
+}
+
+export interface BotStatusResponse {
+  status: BotStatus;
+  uptime: number;
+  activeCount: number;
+}
+
+export interface BotToggleResponse {
+  botName: string;
+  active: boolean;
+  message: string;
+}
+
+/**
+ * Channel IDs per bot (comma-separated)
+ */
+export interface BotChannels {
+  autoClaim: string;
+  autoGiro: string;
+  autoKL: string;
+  autoReact: string;
+}
+
+export interface BotSettings {
+  /** Auto Giro interval in ms */
+  giroInterval: number;
+  /** Command to send for Auto Giro (e.g. $wa or $w) */
+  giroCommand: string;
+  /** Main KL loop interval in ms (e.g. 65000) */
+  klInterval: number;
+  /** Number passed to $kl command (e.g. 12000) */
+  klNumber: number;
+  /** Delay in ms after $arlp before resending $kl */
+  klDelayArlp: number;
+  /** Delay in ms before resending $kl on cooldown/reaction */
+  klDelayReenvio: number;
+  /** Comma-separated character names for Auto Claim */
+  wishlist: string;
+  /** Auto send $dk when kakera auto is on */
+  autoDk: boolean;
+  channels: BotChannels;
+}
+
+export interface BotSettingsUpdate {
+  giroInterval?: number;
+  giroCommand?: string;
+  klInterval?: number;
+  klNumber?: number;
+  klDelayArlp?: number;
+  klDelayReenvio?: number;
+  wishlist?: string;
+  autoDk?: boolean;
+  channels?: BotChannels;
+}
+
+export interface BotConfig {
+  /** Discord user token */
+  userKey: string;
+}
+
+export interface BotConfigUpdate {
+  userKey?: string;
+}

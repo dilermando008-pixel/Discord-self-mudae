@@ -8,9 +8,180 @@
 import * as zod from "zod";
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
+});
+
+export const LoginBody = zod.object({
+  username: zod.string(),
+  password: zod.string(),
+});
+
+export const LoginResponse = zod.object({
+  success: zod.boolean(),
+  message: zod.string(),
+  token: zod.string().optional(),
+  username: zod.string().optional(),
+  isAdmin: zod.boolean().optional(),
+});
+
+export const LogoutResponse = zod.object({
+  message: zod.string(),
+});
+
+/**
+ * @summary List all accounts
+ */
+export const ListUsersResponse = zod.object({
+  users: zod.array(
+    zod.object({
+      username: zod.string(),
+      isAdmin: zod.boolean(),
+      createdAt: zod.string(),
+    }),
+  ),
+});
+
+/**
+ * @summary Create a new account
+ */
+export const CreateUserBody = zod.object({
+  username: zod.string(),
+  password: zod.string(),
+  isAdmin: zod.boolean().optional(),
+});
+
+export const CreateUserResponse = zod.object({
+  username: zod.string(),
+  isAdmin: zod.boolean(),
+  createdAt: zod.string(),
+});
+
+/**
+ * @summary Delete an account
+ */
+export const DeleteUserParams = zod.object({
+  username: zod.coerce.string(),
+});
+
+export const DeleteUserResponse = zod.object({
+  message: zod.string(),
+});
+
+/**
+ * @summary Get all bot statuses
+ */
+export const GetBotStatusResponse = zod.object({
+  status: zod.object({
+    autoClaim: zod.boolean(),
+    autoGiro: zod.boolean(),
+    autoKL: zod.boolean(),
+    autoReact: zod.boolean(),
+  }),
+  uptime: zod.number(),
+  activeCount: zod.number(),
+});
+
+export const ToggleBotParams = zod.object({
+  botName: zod.enum(["autoClaim", "autoGiro", "autoKL", "autoReact"]),
+});
+
+export const ToggleBotResponse = zod.object({
+  botName: zod.string(),
+  active: zod.boolean(),
+  message: zod.string(),
+});
+
+/**
+ * @summary Get per-user bot settings
+ */
+export const GetBotSettingsResponse = zod.object({
+  giroInterval: zod.number().describe("Auto Giro interval in ms"),
+  giroCommand: zod
+    .string()
+    .describe("Command to send for Auto Giro (e.g. $wa or $w)"),
+  klInterval: zod.number().describe("Main KL loop interval in ms (e.g. 65000)"),
+  klNumber: zod.number().describe("Number passed to $kl command (e.g. 12000)"),
+  klDelayArlp: zod
+    .number()
+    .describe("Delay in ms after $arlp before resending $kl"),
+  klDelayReenvio: zod
+    .number()
+    .describe("Delay in ms before resending $kl on cooldown\/reaction"),
+  wishlist: zod
+    .string()
+    .describe("Comma-separated character names for Auto Claim"),
+  autoDk: zod.boolean().describe("Auto send $dk when kakera auto is on"),
+  channels: zod
+    .object({
+      autoClaim: zod.string(),
+      autoGiro: zod.string(),
+      autoKL: zod.string(),
+      autoReact: zod.string(),
+    })
+    .describe("Channel IDs per bot (comma-separated)"),
+});
+
+/**
+ * @summary Update per-user bot settings
+ */
+export const UpdateBotSettingsBody = zod.object({
+  giroInterval: zod.number().optional(),
+  giroCommand: zod.string().optional(),
+  klInterval: zod.number().optional(),
+  klNumber: zod.number().optional(),
+  klDelayArlp: zod.number().optional(),
+  klDelayReenvio: zod.number().optional(),
+  wishlist: zod.string().optional(),
+  autoDk: zod.boolean().optional(),
+  channels: zod
+    .object({
+      autoClaim: zod.string(),
+      autoGiro: zod.string(),
+      autoKL: zod.string(),
+      autoReact: zod.string(),
+    })
+    .optional()
+    .describe("Channel IDs per bot (comma-separated)"),
+});
+
+export const UpdateBotSettingsResponse = zod.object({
+  giroInterval: zod.number().describe("Auto Giro interval in ms"),
+  giroCommand: zod
+    .string()
+    .describe("Command to send for Auto Giro (e.g. $wa or $w)"),
+  klInterval: zod.number().describe("Main KL loop interval in ms (e.g. 65000)"),
+  klNumber: zod.number().describe("Number passed to $kl command (e.g. 12000)"),
+  klDelayArlp: zod
+    .number()
+    .describe("Delay in ms after $arlp before resending $kl"),
+  klDelayReenvio: zod
+    .number()
+    .describe("Delay in ms before resending $kl on cooldown\/reaction"),
+  wishlist: zod
+    .string()
+    .describe("Comma-separated character names for Auto Claim"),
+  autoDk: zod.boolean().describe("Auto send $dk when kakera auto is on"),
+  channels: zod
+    .object({
+      autoClaim: zod.string(),
+      autoGiro: zod.string(),
+      autoKL: zod.string(),
+      autoReact: zod.string(),
+    })
+    .describe("Channel IDs per bot (comma-separated)"),
+});
+
+export const GetConfigResponse = zod.object({
+  userKey: zod.string().describe("Discord user token"),
+});
+
+export const UpdateConfigBody = zod.object({
+  userKey: zod.string().optional(),
+});
+
+export const UpdateConfigResponse = zod.object({
+  userKey: zod.string().describe("Discord user token"),
 });

@@ -283,7 +283,10 @@ export async function customFetch<T = unknown>(
     throw new TypeError(`customFetch: ${method} requests cannot have a body.`);
   }
 
-  const headers = mergeHeaders(isRequest(input) ? input.headers : undefined, headersInit);
+  const storedToken = typeof localStorage !== "undefined" ? localStorage.getItem("mudae_token") : null;
+  const authHeader: HeadersInit | undefined = storedToken ? { Authorization: `Bearer ${storedToken}` } : undefined;
+
+  const headers = mergeHeaders(isRequest(input) ? input.headers : undefined, authHeader, headersInit);
 
   if (
     typeof init.body === "string" &&
@@ -297,9 +300,12 @@ export async function customFetch<T = unknown>(
     headers.set("accept", DEFAULT_JSON_ACCEPT);
   }
 
-  const requestInfo = { method, url: resolveUrl(input) };
+   const baseUrl = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+  const url = resolveUrl(input);
+  const fullUrl = url.startsWith("http") ? url : `${baseUrl}${url}`;
 
-  const response = await fetch(input, { ...init, method, headers });
+  const requestInfo = { method, url: fullUrl };
+  const response = await fetch(fullUrl, { ...init, method, headers });
 
   if (!response.ok) {
     const errorData = await parseErrorBody(response, method);

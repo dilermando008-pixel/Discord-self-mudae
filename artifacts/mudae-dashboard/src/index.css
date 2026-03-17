@@ -1,0 +1,118 @@
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@300;400;500;600;700&display=swap');
+@import "tailwindcss";
+
+@theme inline {
+  --font-display: 'Orbitron', sans-serif;
+  --font-sans: 'Space Grotesk', sans-serif;
+
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+}
+
+:root {
+  /* Cyberpunk Dark Theme Palette */
+  --background: 240 10% 4%; /* Very dark almost black */
+  --foreground: 210 40% 98%;
+  
+  --card: 240 10% 6%;
+  --card-foreground: 210 40% 98%;
+  
+  --popover: 240 10% 6%;
+  --popover-foreground: 210 40% 98%;
+  
+  /* Neon Cyan */
+  --primary: 180 100% 50%;
+  --primary-foreground: 240 10% 4%;
+  
+  /* Deep Blue/Gray */
+  --secondary: 217 33% 17%;
+  --secondary-foreground: 210 40% 98%;
+  
+  --muted: 217 33% 17%;
+  --muted-foreground: 215 20% 65%;
+  
+  /* Neon Purple */
+  --accent: 280 100% 60%;
+  --accent-foreground: 210 40% 98%;
+  
+  /* Neon Pink/Red */
+  --destructive: 340 100% 60%;
+  --destructive-foreground: 210 40% 98%;
+  
+  --border: 217 33% 17%;
+  --input: 217 33% 17%;
+  --ring: 180 100% 50%;
+  
+  --radius: 0.5rem;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  
+  body {
+    @apply bg-background text-foreground antialiased font-sans selection:bg-primary/30 selection:text-primary;
+    background-image: 
+      radial-gradient(circle at 50% 0%, hsl(var(--primary) / 0.1) 0%, transparent 50%),
+      radial-gradient(circle at 100% 100%, hsl(var(--accent) / 0.1) 0%, transparent 50%);
+    background-attachment: fixed;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+    @apply font-bold tracking-wider;
+  }
+}
+
+@layer utilities {
+  .glass-panel {
+    @apply bg-card/60 backdrop-blur-md border border-border/50 shadow-[0_0_15px_rgba(0,0,0,0.5)];
+  }
+  
+  .neon-border {
+    @apply border border-primary/50 shadow-[0_0_10px_hsl(var(--primary)/0.2)] transition-shadow duration-300;
+  }
+  
+  .neon-border:hover {
+    @apply shadow-[0_0_20px_hsl(var(--primary)/0.4)] border-primary;
+  }
+
+  .neon-text {
+    text-shadow: 0 0 10px hsl(var(--primary) / 0.5);
+  }
+  
+  .neon-text-accent {
+    text-shadow: 0 0 10px hsl(var(--accent) / 0.5);
+  }
+}

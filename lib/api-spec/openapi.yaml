@@ -1,6 +1,5 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
   description: API specification
@@ -9,14 +8,15 @@ servers:
     description: Base API path
 tags:
   - name: health
-    description: Health operations
+  - name: auth
+  - name: bots
+  - name: users
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +24,200 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+
+  /users:
+    get:
+      operationId: listUsers
+      tags: [users]
+      summary: List all accounts
+      responses:
+        "200":
+          description: List of users
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserListResponse"
+    post:
+      operationId: createUser
+      tags: [users]
+      summary: Create a new account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserRequest"
+      responses:
+        "200":
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserInfo"
+        "400":
+          description: Username already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /users/{username}:
+    delete:
+      operationId: deleteUser
+      tags: [users]
+      summary: Delete an account
+      parameters:
+        - name: username
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: User deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageResponse"
+        "404":
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /bots/status:
+    get:
+      operationId: getBotStatus
+      tags: [bots]
+      summary: Get all bot statuses
+      responses:
+        "200":
+          description: Bot statuses
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotStatusResponse"
+
+  /bots/{botName}/toggle:
+    post:
+      operationId: toggleBot
+      tags: [bots]
+      parameters:
+        - name: botName
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [autoClaim, autoGiro, autoKL, autoReact]
+      responses:
+        "200":
+          description: Bot toggled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotToggleResponse"
+        "404":
+          description: Bot not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /bots/settings:
+    get:
+      operationId: getBotSettings
+      tags: [bots]
+      summary: Get per-user bot settings
+      responses:
+        "200":
+          description: Bot settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotSettings"
+    put:
+      operationId: updateBotSettings
+      tags: [bots]
+      summary: Update per-user bot settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BotSettingsUpdate"
+      responses:
+        "200":
+          description: Settings updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotSettings"
+
+  /config:
+    get:
+      operationId: getConfig
+      tags: [bots]
+      responses:
+        "200":
+          description: Config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotConfig"
+    put:
+      operationId: updateConfig
+      tags: [bots]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BotConfigUpdate"
+      responses:
+        "200":
+          description: Config updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BotConfig"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +225,189 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    LoginRequest:
+      type: object
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+      required: [username, password]
+
+    LoginResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        token:
+          type: string
+        username:
+          type: string
+        isAdmin:
+          type: boolean
+      required: [success, message]
+
+    MessageResponse:
+      type: object
+      properties:
+        message:
+          type: string
+      required: [message]
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required: [error]
+
+    UserInfo:
+      type: object
+      properties:
+        username:
+          type: string
+        isAdmin:
+          type: boolean
+        createdAt:
+          type: string
+      required: [username, isAdmin, createdAt]
+
+    UserListResponse:
+      type: object
+      properties:
+        users:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserInfo"
+      required: [users]
+
+    CreateUserRequest:
+      type: object
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+        isAdmin:
+          type: boolean
+      required: [username, password]
+
+    BotStatus:
+      type: object
+      properties:
+        autoClaim:
+          type: boolean
+        autoGiro:
+          type: boolean
+        autoKL:
+          type: boolean
+        autoReact:
+          type: boolean
+      required: [autoClaim, autoGiro, autoKL, autoReact]
+
+    BotStatusResponse:
+      type: object
+      properties:
+        status:
+          $ref: "#/components/schemas/BotStatus"
+        uptime:
+          type: number
+        activeCount:
+          type: integer
+      required: [status, uptime, activeCount]
+
+    BotToggleResponse:
+      type: object
+      properties:
+        botName:
+          type: string
+        active:
+          type: boolean
+        message:
+          type: string
+      required: [botName, active, message]
+
+    BotChannels:
+      type: object
+      description: Channel IDs per bot (comma-separated)
+      properties:
+        autoClaim:
+          type: string
+        autoGiro:
+          type: string
+        autoKL:
+          type: string
+        autoReact:
+          type: string
+      required: [autoClaim, autoGiro, autoKL, autoReact]
+
+    BotSettings:
+      type: object
+      properties:
+        giroInterval:
+          type: integer
+          description: Auto Giro interval in ms
+        giroCommand:
+          type: string
+          description: Command to send for Auto Giro (e.g. $wa or $w)
+        klInterval:
+          type: integer
+          description: Main KL loop interval in ms (e.g. 65000)
+        klNumber:
+          type: integer
+          description: Number passed to $kl command (e.g. 12000)
+        klDelayArlp:
+          type: integer
+          description: Delay in ms after $arlp before resending $kl
+        klDelayReenvio:
+          type: integer
+          description: Delay in ms before resending $kl on cooldown/reaction
+        wishlist:
+          type: string
+          description: Comma-separated character names for Auto Claim
+        autoDk:
+          type: boolean
+          description: Auto send $dk when kakera auto is on
+        channels:
+          $ref: "#/components/schemas/BotChannels"
+      required: [giroInterval, giroCommand, klInterval, klNumber, klDelayArlp, klDelayReenvio, wishlist, autoDk, channels]
+
+    BotSettingsUpdate:
+      type: object
+      properties:
+        giroInterval:
+          type: integer
+        giroCommand:
+          type: string
+        klInterval:
+          type: integer
+        klNumber:
+          type: integer
+        klDelayArlp:
+          type: integer
+        klDelayReenvio:
+          type: integer
+        wishlist:
+          type: string
+        autoDk:
+          type: boolean
+        channels:
+          $ref: "#/components/schemas/BotChannels"
+
+    BotConfig:
+      type: object
+      properties:
+        userKey:
+          type: string
+          description: Discord user token
+      required: [userKey]
+
+    BotConfigUpdate:
+      type: object
+      properties:
+        userKey:
+          type: string

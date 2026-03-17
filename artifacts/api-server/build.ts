@@ -14,6 +14,7 @@ const allowlist = [
   "axios",
   "connect-pg-simple",
   "cors",
+  "discord.js-selfbot-v13",
   "date-fns",
   "drizzle-orm",
   "drizzle-zod",

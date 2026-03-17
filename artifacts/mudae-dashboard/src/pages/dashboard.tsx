@@ -1,0 +1,556 @@
+import React, { useState, useEffect } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  Pickaxe, RotateCw, Zap, Heart, Settings2, Server, Cpu,
+  Save, Loader2, Plus, Trash2, ChevronDown, ChevronUp,
+  Clock, List, Sparkles, ShieldCheck, User, LogOut, Hash, Terminal,
+} from "lucide-react";
+import {
+  useGetBotStatus, getGetBotStatusQueryKey,
+  useToggleBot,
+  useGetBotSettings, getGetBotSettingsQueryKey, useUpdateBotSettings,
+  useGetConfig, getGetConfigQueryKey, useUpdateConfig,
+  useListUsers, useCreateUser, useDeleteUser,
+} from "@workspace/api-client-react";
+import { useAuth } from "@/lib/auth";
+import { formatUptime, cn } from "@/lib/utils";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+
+type BotName = "autoClaim" | "autoGiro" | "autoKL" | "autoReact";
+
+const BOTS: {
+  id: BotName;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  color: string;
+  glow: string;
+  description: string;
+}[] = [
+  { id: "autoClaim", label: "Auto Claim", icon: Pickaxe, color: "text-cyan-400", glow: "shadow-[0_0_18px_rgba(34,211,238,0.4)]", description: "Reivindica personagens da sua WL automaticamente" },
+  { id: "autoGiro", label: "Auto Giro", icon: RotateCw, color: "text-purple-400", glow: "shadow-[0_0_18px_rgba(192,132,252,0.4)]", description: "Envia o comando de giro no intervalo configurado" },
+  { id: "autoKL", label: "Auto KL", icon: Zap, color: "text-yellow-400", glow: "shadow-[0_0_18px_rgba(250,204,21,0.4)]", description: "Envia $y e $kl automaticamente nos canais" },
+  { id: "autoReact", label: "Kakera Chaos", icon: Heart, color: "text-pink-400", glow: "shadow-[0_0_18px_rgba(244,114,182,0.4)]", description: "Auto Kakera Chaos + $dk diário automático" },
+];
+
+export default function Dashboard() {
+  const { isAuthenticated, username, isAdmin, token, logout } = useAuth();
+  const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState<"bots" | "config" | "accounts">("bots");
+
+  const { data: statusData, isLoading: isStatusLoading } = useGetBotStatus({
+    query: { refetchInterval: 5000, enabled: isAuthenticated },
+  });
+
+  const { data: settingsData, isLoading: isSettingsLoading } = useGetBotSettings({
+    query: { enabled: isAuthenticated },
+  });
+
+  return (
+    <div className="space-y-6 pb-12">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-4xl font-display font-bold neon-text uppercase tracking-wider">Painel de Controle</h1>
+          <p className="text-muted-foreground mt-1 font-mono text-sm">
+            Olá, <span className="text-primary font-bold">{username}</span>
+            {isAdmin && <span className="ml-2 text-accent text-xs uppercase tracking-widest">[Admin]</span>}
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <Card className="bg-secondary/40 border-primary/20 backdrop-blur-md rounded-lg py-2 px-4 flex items-center gap-3">
+            <Server className="w-5 h-5 text-primary" />
+            <div>
+              <p className="text-[0.6rem] uppercase tracking-widest text-muted-foreground">Tempo Ativo</p>
+              <p className="font-mono text-base leading-none font-bold">{isStatusLoading ? "..." : formatUptime(statusData?.uptime || 0)}</p>
+            </div>
+          </Card>
+          <Card className="bg-secondary/40 border-accent/20 backdrop-blur-md rounded-lg py-2 px-4 flex items-center gap-3">
+            <Cpu className="w-5 h-5 text-accent" />
+            <div>
+              <p className="text-[0.6rem] uppercase tracking-widest text-muted-foreground">Ativos</p>
+              <p className="font-mono text-base leading-none font-bold">{isStatusLoading ? "..." : `${statusData?.activeCount ?? 0} / 4`}</p>
+            </div>
+          </Card>
+          <Button variant="outline" size="sm" onClick={logout} className="gap-2">
+            <LogOut className="w-4 h-4" /> Sair
+          </Button>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex gap-2 border-b border-border/40">
+        {(["bots", "config", ...(isAdmin ? ["accounts"] : [])] as const).map((tab) => (
+          <button
+            key={tab}
+            onClick={() => setActiveTab(tab as any)}
+            className={cn(
+              "px-5 py-2 text-sm font-display uppercase tracking-wider border-b-2 -mb-px transition-all duration-200",
+              activeTab === tab ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
+            )}
+          >
+            {tab === "bots" ? "Bots" : tab === "config" ? "Configuração" : "Contas"}
+          </button>
+        ))}
+      </div>
+
+      <AnimatePresence mode="wait">
+        {activeTab === "bots" && (
+          <motion.div key="bots" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.3 }}
+            className="grid grid-cols-1 md:grid-cols-2 gap-5"
+          >
+            {BOTS.map((bot, idx) => (
+              <motion.div key={bot.id} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.08 }}>
+                <BotCard bot={bot} isActive={statusData?.status?.[bot.id] ?? false} isLoading={isStatusLoading}
+                  settings={settingsData} isSettingsLoading={isSettingsLoading} queryClient={queryClient} />
+              </motion.div>
+            ))}
+          </motion.div>
+        )}
+
+        {activeTab === "config" && (
+          <motion.div key="config" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.3 }}>
+            <ConfigSection queryClient={queryClient} />
+          </motion.div>
+        )}
+
+        {activeTab === "accounts" && isAdmin && (
+          <motion.div key="accounts" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.3 }}>
+            <AccountsSection currentUser={username || ""} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function BotCard({ bot, isActive, isLoading, settings, isSettingsLoading, queryClient }: {
+  bot: typeof BOTS[0]; isActive: boolean; isLoading: boolean;
+  settings: any; isSettingsLoading: boolean; queryClient: any;
+}) {
+  const { mutate: toggleBot, isPending: isToggling } = useToggleBot();
+  const { mutate: updateSettings, isPending: isSaving } = useUpdateBotSettings();
+  const [expanded, setExpanded] = useState(false);
+
+  const [localGiroInterval, setLocalGiroInterval] = useState("40000");
+  const [localGiroCommand, setLocalGiroCommand] = useState("$wa");
+  const [localKlInterval, setLocalKlInterval] = useState("65000");
+  const [localKlNumber, setLocalKlNumber] = useState("12000");
+  const [localKlDelayArlp, setLocalKlDelayArlp] = useState("1500");
+  const [localKlDelayReenvio, setLocalKlDelayReenvio] = useState("1500");
+  const [localWl, setLocalWl] = useState("");
+  const [localDk, setLocalDk] = useState(true);
+  const [localChannels, setLocalChannels] = useState({ autoClaim: "", autoGiro: "", autoKL: "", autoReact: "" });
+
+  useEffect(() => {
+    if (settings) {
+      setLocalGiroInterval(String(settings.giroInterval ?? 40000));
+      setLocalGiroCommand(settings.giroCommand ?? "$wa");
+      setLocalKlInterval(String(settings.klInterval ?? 65000));
+      setLocalKlNumber(String(settings.klNumber ?? 12000));
+      setLocalKlDelayArlp(String(settings.klDelayArlp ?? 1500));
+      setLocalKlDelayReenvio(String(settings.klDelayReenvio ?? 1500));
+      setLocalWl(settings.wishlist ?? "");
+      setLocalDk(settings.autoDk ?? true);
+      if (settings.channels) setLocalChannels({ ...settings.channels });
+    }
+  }, [settings]);
+
+  const handleToggle = (checked: boolean) => {
+    queryClient.setQueryData(getGetBotStatusQueryKey(), (old: any) => {
+      if (!old) return old;
+      return { ...old, status: { ...old.status, [bot.id]: checked }, activeCount: old.activeCount + (checked ? 1 : -1) };
+    });
+    toggleBot({ botName: bot.id }, { onSettled: () => queryClient.invalidateQueries({ queryKey: getGetBotStatusQueryKey() }) });
+  };
+
+  const save = (patch: object) => {
+    updateSettings({ data: patch }, { onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetBotSettingsQueryKey() }) });
+  };
+
+  const Icon = bot.icon;
+
+  const channelValue = localChannels[bot.id as keyof typeof localChannels];
+
+  return (
+    <Card className={cn("transition-all duration-400 border", isActive ? `border-primary/40 ${bot.glow} bg-secondary/30` : "border-border/30 bg-secondary/10")}>
+      <CardContent className="p-5">
+        {/* Top row */}
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-3">
+            <div className={cn("p-2.5 rounded-xl transition-all duration-400", isActive ? `bg-secondary/80 ${bot.color} ${bot.glow}` : "bg-background text-muted-foreground border border-border/50")}>
+              <Icon className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="font-display font-bold text-base leading-none">{bot.label}</h3>
+              <p className="text-xs text-muted-foreground mt-1 leading-none">{bot.description}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Badge variant={isActive ? "default" : "outline"} className={cn("text-xs", isActive && "bg-primary/20 text-primary border-primary/40")}>
+              {isLoading ? "..." : isActive ? "ON" : "OFF"}
+            </Badge>
+            <Switch checked={isActive} onCheckedChange={handleToggle} disabled={isToggling || isLoading} />
+          </div>
+        </div>
+
+        {/* Expand settings */}
+        <button
+          onClick={() => setExpanded(!expanded)}
+          className="w-full flex items-center justify-between text-xs text-muted-foreground hover:text-foreground transition-colors pt-3 border-t border-border/30 mt-1"
+        >
+          <span className="uppercase tracking-widest font-display flex items-center gap-1.5">
+            <Settings2 className="w-3.5 h-3.5" /> Configurações
+          </span>
+          {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+        </button>
+
+        <AnimatePresence>
+          {expanded && (
+            <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.25 }} className="overflow-hidden">
+              <div className="pt-4 space-y-4">
+
+                {/* Channels — all bots */}
+                <div className="space-y-1.5">
+                  <label className="text-xs uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
+                    <Hash className="w-3.5 h-3.5" /> Canais (IDs separados por vírgula)
+                  </label>
+                  <div className="flex gap-2">
+                    <Input
+                      value={channelValue}
+                      onChange={(e) => setLocalChannels(prev => ({ ...prev, [bot.id]: e.target.value }))}
+                      className="font-mono text-sm h-8"
+                      placeholder="123456789, 987654321..."
+                    />
+                    <Button size="sm" className="h-8 px-3" onClick={() => save({ channels: { ...localChannels, [bot.id]: channelValue } })} disabled={isSaving}>
+                      {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                    </Button>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">Múltiplos canais separados por vírgula</p>
+                </div>
+
+                {/* Auto Giro: command + interval */}
+                {bot.id === "autoGiro" && (
+                  <>
+                    <div className="space-y-1.5">
+                      <label className="text-xs uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
+                        <Terminal className="w-3.5 h-3.5" /> Comando a enviar
+                      </label>
+                      <div className="flex gap-2">
+                        <Input value={localGiroCommand} onChange={(e) => setLocalGiroCommand(e.target.value)} className="font-mono text-sm h-8" placeholder="$wa" />
+                        <Button size="sm" className="h-8 px-3" onClick={() => save({ giroCommand: localGiroCommand })} disabled={isSaving}>
+                          {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                        </Button>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">Ex: $wa, $w, $wg — o que será enviado no canal</p>
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5" /> Intervalo (ms)
+                      </label>
+                      <div className="flex gap-2">
+                        <Input type="number" value={localGiroInterval} onChange={(e) => setLocalGiroInterval(e.target.value)} className="font-mono text-sm h-8" placeholder="40000" min={5000} />
+                        <Button size="sm" className="h-8 px-3" onClick={() => save({ giroInterval: Number(localGiroInterval) })} disabled={isSaving}>
+                          {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                        </Button>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">Tempo entre cada giro em milissegundos</p>
+                    </div>
+                  </>
+                )}
+
+                {/* Auto KL — todos os timings */}
+                {bot.id === "autoKL" && (
+                  <div className="space-y-3">
+                    {/* Preview do fluxo */}
+                    <div className="p-3 rounded-md bg-yellow-500/10 border border-yellow-500/20 space-y-1.5">
+                      <p className="text-[11px] text-yellow-300 font-mono flex items-center gap-1.5">
+                        <Zap className="w-3 h-3 shrink-0" /> Fluxo de execução (por canal):
+                      </p>
+                      <p className="text-[11px] text-yellow-200 font-mono pl-3">→ Envia <strong>$kl {localKlNumber}</strong> a cada <strong>{localKlInterval}ms</strong></p>
+                      <p className="text-[11px] text-yellow-200 font-mono pl-3">→ Se Mudae pedir confirmação: envia <strong>y</strong></p>
+                      <p className="text-[11px] text-yellow-200 font-mono pl-3">→ Se "muitos pins": envia <strong>$arlp</strong> + aguarda <strong>{localKlDelayArlp}ms</strong> + reenvia <strong>$kl</strong></p>
+                      <p className="text-[11px] text-yellow-200 font-mono pl-3">→ Se cooldown/🛑: aguarda <strong>{localKlDelayReenvio}ms</strong> + reenvia <strong>$kl</strong></p>
+                    </div>
+
+                    {/* Loop interval */}
+                    <div className="space-y-1">
+                      <label className="text-xs uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5" /> Intervalo do loop (ms)
+                      </label>
+                      <div className="flex gap-2">
+                        <Input type="number" value={localKlInterval} onChange={(e) => setLocalKlInterval(e.target.value)} className="font-mono text-sm h-8" placeholder="65000" min={5000} />
+                        <Button size="sm" className="h-8 px-3" onClick={() => save({ klInterval: Number(localKlInterval) })} disabled={isSaving}>
+                          {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                        </Button>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">Tempo entre cada envio do $kl (ex: 65000 = 65s)</p>
+                    </div>
+
+                    {/* Número do $kl */}
+                    <div className="space-y-1">
+                      <label className="text-xs uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
+                        <Zap className="w-3.5 h-3.5" /> Número do $kl
+                      </label>
+                      <div className="flex gap-2">
+                        <Input type="number" value={localKlNumber} onChange={(e) => setLocalKlNumber(e.target.value)} className="font-mono text-sm h-8" placeholder="12000" min={1} />
+                        <Button size="sm" className="h-8 px-3" onClick={() => save({ klNumber: Number(localKlNumber) })} disabled={isSaving}>
+                          {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                        </Button>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">Enviará: <span className="font-mono text-yellow-300">$kl {localKlNumber}</span></p>
+                    </div>
+
+                    {/* Delay $arlp */}
+                    <div className="space-y-1">
+                      <label className="text-xs uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5" /> Delay após $arlp (ms)
+                      </label>
+                      <div className="flex gap-2">
+                        <Input type="number" value={localKlDelayArlp} onChange={(e) => setLocalKlDelayArlp(e.target.value)} className="font-mono text-sm h-8" placeholder="1500" min={200} />
+                        <Button size="sm" className="h-8 px-3" onClick={() => save({ klDelayArlp: Number(localKlDelayArlp) })} disabled={isSaving}>
+                          {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                        </Button>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">Pausa antes de reenviar $kl após liberar pins</p>
+                    </div>
+
+                    {/* Delay reenvio */}
+                    <div className="space-y-1">
+                      <label className="text-xs uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5" /> Delay de reenvio (ms)
+                      </label>
+                      <div className="flex gap-2">
+                        <Input type="number" value={localKlDelayReenvio} onChange={(e) => setLocalKlDelayReenvio(e.target.value)} className="font-mono text-sm h-8" placeholder="1500" min={200} />
+                        <Button size="sm" className="h-8 px-3" onClick={() => save({ klDelayReenvio: Number(localKlDelayReenvio) })} disabled={isSaving}>
+                          {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                        </Button>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">Pausa antes de reenviar $kl em cooldown ou reação 🛑</p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Auto Claim: wishlist */}
+                {bot.id === "autoClaim" && (
+                  <div className="space-y-1.5">
+                    <label className="text-xs uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
+                      <List className="w-3.5 h-3.5" /> Wishlist (WL)
+                    </label>
+                    <div className="flex gap-2">
+                      <Input value={localWl} onChange={(e) => setLocalWl(e.target.value)} className="font-mono text-sm h-8" placeholder="nome1, nome2, nome3..." />
+                      <Button size="sm" className="h-8 px-3" onClick={() => save({ wishlist: localWl })} disabled={isSaving}>
+                        {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                      </Button>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">Nomes separados por vírgula. Só reivindica personagens desta lista.</p>
+                  </div>
+                )}
+
+                {/* Auto React Kakera: auto dk */}
+                {bot.id === "autoReact" && (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between p-3 rounded-lg bg-background/50 border border-border/40">
+                      <div>
+                        <p className="text-sm font-mono font-bold flex items-center gap-1.5">
+                          <Sparkles className="w-4 h-4 text-pink-400" /> Auto $dk
+                        </p>
+                        <p className="text-[11px] text-muted-foreground mt-0.5">Envia $dk quando kakera auto estiver ativo</p>
+                      </div>
+                      <Switch checked={localDk} onCheckedChange={(v) => { setLocalDk(v); save({ autoDk: v }); }} disabled={isSaving} />
+                    </div>
+                    <div className="p-2.5 rounded-md bg-pink-500/10 border border-pink-500/20">
+                      <p className="text-[11px] text-pink-300 font-mono">✦ Reage com <strong>C</strong> em todas as kakeras detectadas</p>
+                    </div>
+                  </div>
+                )}
+
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ConfigSection({ queryClient }: { queryClient: any }) {
+  const { data: configData, isLoading } = useGetConfig({ query: {} });
+  const { mutate: updateConfig, isPending } = useUpdateConfig();
+  const [userKey, setUserKey] = useState("");
+  const [showToken, setShowToken] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    if (configData) setUserKey(configData.userKey || "");
+  }, [configData]);
+
+  const handleSave = () => {
+    updateConfig({ data: { userKey } }, {
+      onSuccess: () => {
+        setSaved(true);
+        setTimeout(() => setSaved(false), 2500);
+        queryClient.invalidateQueries({ queryKey: getGetConfigQueryKey() });
+      },
+    });
+  };
+
+  return (
+    <Card className="border-accent/20 relative overflow-hidden">
+      <div className="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-accent to-primary" />
+      <CardHeader className="flex flex-row items-center gap-3 pb-3 border-b border-border/30 pl-8">
+        <div className="p-2 rounded-lg bg-accent/10 text-accent"><Settings2 className="w-5 h-5" /></div>
+        <div>
+          <CardTitle className="text-xl neon-text-accent">Configuração Global</CardTitle>
+          <p className="text-sm text-muted-foreground font-mono">Token do usuário Discord — usado por todos os bots</p>
+        </div>
+      </CardHeader>
+      <CardContent className="pt-6 pl-8 space-y-4">
+        <div className="space-y-2 max-w-xl">
+          <label className="text-xs font-display uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
+            <Terminal className="w-3.5 h-3.5" /> Token do Usuário Discord
+          </label>
+          <div className="relative">
+            <Input
+              value={userKey}
+              onChange={(e) => setUserKey(e.target.value)}
+              type={showToken ? "text" : "password"}
+              className="font-mono text-sm bg-background/50 border-accent/20 pr-10"
+              placeholder={isLoading ? "Carregando..." : "Cole seu token aqui"}
+            />
+            <button
+              type="button"
+              onClick={() => setShowToken(!showToken)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+            >
+              {showToken
+                ? <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 4.411m0 0L21 21" /></svg>
+                : <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+              }
+            </button>
+          </div>
+          <p className="text-[11px] text-muted-foreground">
+            Seu token pessoal do Discord. Nunca compartilhe com ninguém.
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <Button onClick={handleSave} disabled={isPending || isLoading} className="gap-2">
+            {isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Salvar Token
+          </Button>
+          {saved && (
+            <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-sm text-green-400 font-mono">
+              ✓ Token salvo com sucesso
+            </motion.span>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function AccountsSection({ currentUser }: { currentUser: string }) {
+  const { data: usersData, isLoading, refetch } = useListUsers({ query: {} });
+  const { mutate: createUser, isPending: isCreating } = useCreateUser();
+  const { mutate: deleteUser, isPending: isDeleting } = useDeleteUser();
+
+  const [newUsername, setNewUsername] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [newIsAdmin, setNewIsAdmin] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  const handleCreate = () => {
+    setError(""); setSuccess("");
+    if (!newUsername || !newPassword) { setError("Preencha usuário e senha."); return; }
+    createUser(
+      { data: { username: newUsername, password: newPassword, isAdmin: newIsAdmin } },
+      {
+        onSuccess: () => {
+          setSuccess(`Conta '${newUsername}' criada!`);
+          setNewUsername(""); setNewPassword(""); setNewIsAdmin(false);
+          refetch();
+        },
+        onError: (e: any) => setError(e?.response?.data?.error || "Erro ao criar conta."),
+      }
+    );
+  };
+
+  return (
+    <div className="space-y-6">
+      <Card className="border-primary/20">
+        <CardHeader className="flex flex-row items-center gap-3 pb-3 border-b border-border/30">
+          <div className="p-2 rounded-lg bg-primary/10 text-primary"><Plus className="w-5 h-5" /></div>
+          <CardTitle className="text-lg neon-text">Nova Conta</CardTitle>
+        </CardHeader>
+        <CardContent className="pt-5 space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label className="text-xs uppercase tracking-widest text-muted-foreground">Usuário</label>
+              <Input value={newUsername} onChange={(e) => setNewUsername(e.target.value)} placeholder="nome do usuário" className="font-mono" />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs uppercase tracking-widest text-muted-foreground">Senha</label>
+              <Input value={newPassword} onChange={(e) => setNewPassword(e.target.value)} type="password" placeholder="••••••••" className="font-mono" />
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <Switch checked={newIsAdmin} onCheckedChange={setNewIsAdmin} />
+            <label className="text-sm text-muted-foreground flex items-center gap-1.5">
+              <ShieldCheck className="w-4 h-4 text-accent" /> Permissão de Admin
+            </label>
+          </div>
+          {error && <p className="text-sm text-destructive font-mono">{error}</p>}
+          {success && <p className="text-sm text-green-400 font-mono">{success}</p>}
+          <Button onClick={handleCreate} disabled={isCreating} className="gap-2">
+            {isCreating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} Criar Conta
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card className="border-border/30">
+        <CardHeader className="flex flex-row items-center gap-3 pb-3 border-b border-border/30">
+          <div className="p-2 rounded-lg bg-secondary text-muted-foreground"><User className="w-5 h-5" /></div>
+          <CardTitle className="text-lg">Contas Registradas</CardTitle>
+        </CardHeader>
+        <CardContent className="pt-4">
+          {isLoading ? (
+            <div className="flex items-center gap-2 text-muted-foreground py-4">
+              <Loader2 className="w-4 h-4 animate-spin" /> Carregando...
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {(usersData?.users || []).map((u) => (
+                <div key={u.username} className="flex items-center justify-between p-3 rounded-lg bg-background/40 border border-border/30">
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center text-primary font-bold text-sm uppercase">
+                      {u.username[0]}
+                    </div>
+                    <div>
+                      <p className="font-mono text-sm font-bold flex items-center gap-2">
+                        {u.username}
+                        {u.username === currentUser && <span className="text-[10px] text-accent uppercase tracking-widest">(você)</span>}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground flex items-center gap-1">
+                        {u.isAdmin ? <><ShieldCheck className="w-3 h-3 text-accent" /> Admin</> : <><User className="w-3 h-3" /> Usuário</>}
+                      </p>
+                    </div>
+                  </div>
+                  {u.username !== "Ban" && u.username !== currentUser && (
+                    <Button variant="outline" size="sm" className="h-7 text-destructive border-destructive/30 hover:bg-destructive/10"
+                      onClick={() => deleteUser({ username: u.username }, { onSuccess: () => refetch() })} disabled={isDeleting}>
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

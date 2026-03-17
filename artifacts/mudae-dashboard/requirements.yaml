@@ -1,0 +1,17 @@
+packages:
+  "framer-motion": "For cyberpunk page transitions and interactive hover effects"
+  "clsx": "Utility for constructing className strings conditionally"
+  "tailwind-merge": "Utility function to efficiently merge Tailwind CSS classes"
+  "lucide-react": "Icons for bot actions and dashboard UI"
+  "date-fns": "For formatting uptime and dates"
+  "@hookform/resolvers": "Zod validation for forms"
+  "react-hook-form": "Form state management"
+
+images:
+  - path: "artifacts/mudae-dashboard/public/images/cyber-bg.png"
+    description: "A dark cyberpunk digital grid background with subtle glowing neon purple and cyan nodes, very atmospheric and moody"
+    aspect_ratio: "16:9"
+
+notes:
+  - Assumes API handles CORS and auth cookies/tokens correctly. Since login returns success, storing a local flag for route protection.
+  - Using generated hooks from @workspace/api-client-react.

@@ -6,4 +6,19 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./botChannels";
+export * from "./botConfig";
+export * from "./botConfigUpdate";
+export * from "./botSettings";
+export * from "./botSettingsUpdate";
+export * from "./botStatus";
+export * from "./botStatusResponse";
+export * from "./botToggleResponse";
+export * from "./createUserRequest";
+export * from "./errorResponse";
 export * from "./healthStatus";
+export * from "./loginRequest";
+export * from "./loginResponse";
+export * from "./messageResponse";
+export * from "./userInfo";
+export * from "./userListResponse";
