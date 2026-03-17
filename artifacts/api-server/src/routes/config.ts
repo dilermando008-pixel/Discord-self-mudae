@@ -1,36 +1,52 @@
 import { Router } from "express";
 import { getSessionUser } from "./auth";
+import { db, userConfigsTable } from "@workspace/db";
+import { eq } from "drizzle-orm";
 
 const router = Router();
 
-const userConfig = new Map<string, { userKey: string }>();
+function maskToken(token: string): string {
+  if (!token) return "";
+  if (token.length <= 8) return "•".repeat(token.length);
+  return token.slice(0, 4) + "•".repeat(Math.min(token.length - 8, 20)) + token.slice(-4);
+}
 
-function getUserConfig(username: string) {
-  if (!userConfig.has(username)) {
-    userConfig.set(username, { userKey: process.env["USER_KEY"] || "" });
+export async function getDiscordToken(username: string): Promise<string> {
+  const rows = await db.select().from(userConfigsTable).where(eq(userConfigsTable.username, username));
+  return rows[0]?.userKey ?? "";
+}
+
+async function ensureConfig(username: string) {
+  const existing = await db.select().from(userConfigsTable).where(eq(userConfigsTable.username, username));
+  if (!existing.length) {
+    await db.insert(userConfigsTable).values({ username, userKey: "" });
   }
-  return userConfig.get(username)!;
 }
 
-export function getDiscordToken(username: string): string {
-  return getUserConfig(username).userKey;
-}
-
-router.get("/config", (req, res) => {
-  const user = getSessionUser(req);
-  const username = user?.username || "guest";
-  return res.json(getUserConfig(username));
+router.get("/config", async (req, res) => {
+  const user = await getSessionUser(req);
+  if (!user) return res.status(401).json({ error: "Não autenticado" });
+  await ensureConfig(user.username);
+  const rows = await db.select().from(userConfigsTable).where(eq(userConfigsTable.username, user.username));
+  const token = rows[0]?.userKey ?? "";
+  return res.json({ userKey: "", hasToken: token.length > 0 });
 });
 
-router.put("/config", (req, res) => {
-  const user = getSessionUser(req);
-  const username = user?.username || "guest";
+router.put("/config", async (req, res) => {
+  const user = await getSessionUser(req);
+  if (!user) return res.status(401).json({ error: "Não autenticado" });
   const { userKey } = req.body as { userKey?: string };
-  const cfg = getUserConfig(username);
-  if (userKey !== undefined) cfg.userKey = userKey;
-  userConfig.set(username, cfg);
-  console.log(`[Config] ${username}: token atualizado`);
-  return res.json(cfg);
+  await ensureConfig(user.username);
+  if (userKey && userKey.trim().length > 0) {
+    await db.update(userConfigsTable)
+      .set({ userKey: userKey.trim() })
+      .where(eq(userConfigsTable.username, user.username));
+    console.log(`[Config] ${user.username}: token atualizado`);
+    return res.json({ userKey: "", hasToken: true });
+  }
+  const rows = await db.select().from(userConfigsTable).where(eq(userConfigsTable.username, user.username));
+  const existing = rows[0]?.userKey ?? "";
+  return res.json({ userKey: "", hasToken: existing.length > 0 });
 });
 
 export default router;

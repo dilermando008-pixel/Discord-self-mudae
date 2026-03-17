@@ -1,62 +1,51 @@
 import { Router } from "express";
-import { users, getSessionUser } from "./auth";
+import { getSessionUser } from "./auth";
+import { db, usersTable, userConfigsTable, userBotSettingsTable, userBotStatusTable } from "@workspace/db";
+import { eq } from "drizzle-orm";
 
 const router = Router();
 
-router.get("/users", (req, res) => {
-  const caller = getSessionUser(req);
+router.get("/users", async (req, res) => {
+  const caller = await getSessionUser(req);
   if (!caller || !caller.isAdmin) {
     return res.status(403).json({ error: "Apenas admins podem listar contas" });
   }
-
-  const list = Array.from(users.values()).map(u => ({
-    username: u.username,
-    isAdmin: u.isAdmin,
-    createdAt: u.createdAt,
-  }));
-
-  return res.json({ users: list });
+  const list = await db.select({
+    username: usersTable.username,
+    isAdmin: usersTable.isAdmin,
+    createdAt: usersTable.createdAt,
+  }).from(usersTable);
+  return res.json({ users: list.map(u => ({ ...u, createdAt: u.createdAt.toISOString() })) });
 });
 
-router.post("/users", (req, res) => {
-  const caller = getSessionUser(req);
+router.post("/users", async (req, res) => {
+  const caller = await getSessionUser(req);
   if (!caller || !caller.isAdmin) {
     return res.status(403).json({ error: "Apenas admins podem criar contas" });
   }
 
-  const { username, password, isAdmin } = req.body as {
-    username: string;
-    password: string;
-    isAdmin?: boolean;
-  };
+  const { username, password, isAdmin } = req.body as { username: string; password: string; isAdmin?: boolean };
 
   if (!username || !password) {
     return res.status(400).json({ error: "Usuário e senha são obrigatórios" });
   }
 
-  if (users.has(username)) {
+  const existing = await db.select().from(usersTable).where(eq(usersTable.username, username));
+  if (existing.length) {
     return res.status(400).json({ error: `Usuário '${username}' já existe` });
   }
 
-  const newUser = {
-    username,
-    password,
-    isAdmin: isAdmin ?? false,
-    createdAt: new Date().toISOString(),
-  };
-
-  users.set(username, newUser);
+  const [newUser] = await db.insert(usersTable).values({ username, password, isAdmin: isAdmin ?? false }).returning();
+  await db.insert(userConfigsTable).values({ username, userKey: "" });
+  await db.insert(userBotSettingsTable).values({ username });
+  await db.insert(userBotStatusTable).values({ username });
   console.log(`[Auth] Nova conta criada: ${username}`);
 
-  return res.json({
-    username: newUser.username,
-    isAdmin: newUser.isAdmin,
-    createdAt: newUser.createdAt,
-  });
+  return res.json({ username: newUser.username, isAdmin: newUser.isAdmin, createdAt: newUser.createdAt.toISOString() });
 });
 
-router.delete("/users/:username", (req, res) => {
-  const caller = getSessionUser(req);
+router.delete("/users/:username", async (req, res) => {
+  const caller = await getSessionUser(req);
   if (!caller || !caller.isAdmin) {
     return res.status(403).json({ error: "Apenas admins podem excluir contas" });
   }
@@ -67,11 +56,12 @@ router.delete("/users/:username", (req, res) => {
     return res.status(400).json({ error: "Não é possível excluir a conta principal" });
   }
 
-  if (!users.has(username)) {
+  const existing = await db.select().from(usersTable).where(eq(usersTable.username, username));
+  if (!existing.length) {
     return res.status(404).json({ error: `Usuário '${username}' não encontrado` });
   }
 
-  users.delete(username);
+  await db.delete(usersTable).where(eq(usersTable.username, username));
   console.log(`[Auth] Conta excluída: ${username}`);
 
   return res.json({ message: `Conta '${username}' excluída com sucesso` });

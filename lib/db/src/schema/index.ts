@@ -1,20 +1,49 @@
-// Export your models here. Add one export per file
-// export * from "./posts";
-//
-// Each model/table should ideally be split into different files.
-// Each model/table should define a Drizzle table, insert schema, and types:
-//
-//   import { pgTable, text, serial } from "drizzle-orm/pg-core";
-//   import { createInsertSchema } from "drizzle-zod";
-//   import { z } from "zod/v4";
-//
-//   export const postsTable = pgTable("posts", {
-//     id: serial("id").primaryKey(),
-//     title: text("title").notNull(),
-//   });
-//
-//   export const insertPostSchema = createInsertSchema(postsTable).omit({ id: true });
-//   export type InsertPost = z.infer<typeof insertPostSchema>;
-//   export type Post = typeof postsTable.$inferSelect;
+import { pgTable, text, boolean, integer, timestamp } from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod/v4";
 
-export {}
+export const usersTable = pgTable("users", {
+  username: text("username").primaryKey(),
+  password: text("password").notNull(),
+  isAdmin: boolean("is_admin").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertUserSchema = createInsertSchema(usersTable);
+export type InsertUser = z.infer<typeof insertUserSchema>;
+export type User = typeof usersTable.$inferSelect;
+
+export const userConfigsTable = pgTable("user_configs", {
+  username: text("username").primaryKey().references(() => usersTable.username, { onDelete: "cascade" }),
+  userKey: text("user_key").notNull().default(""),
+});
+
+export type UserConfig = typeof userConfigsTable.$inferSelect;
+
+export const userBotSettingsTable = pgTable("user_bot_settings", {
+  username: text("username").primaryKey().references(() => usersTable.username, { onDelete: "cascade" }),
+  giroInterval: integer("giro_interval").notNull().default(40000),
+  giroCommand: text("giro_command").notNull().default("$wa"),
+  klInterval: integer("kl_interval").notNull().default(65000),
+  klNumber: integer("kl_number").notNull().default(12000),
+  klDelayArlp: integer("kl_delay_arlp").notNull().default(1500),
+  klDelayReenvio: integer("kl_delay_reenvio").notNull().default(1500),
+  wishlist: text("wishlist").notNull().default(""),
+  autoDk: boolean("auto_dk").notNull().default(true),
+  channelAutoClaim: text("channel_auto_claim").notNull().default(""),
+  channelAutoGiro: text("channel_auto_giro").notNull().default(""),
+  channelAutoKL: text("channel_auto_kl").notNull().default(""),
+  channelAutoReact: text("channel_auto_react").notNull().default(""),
+});
+
+export type UserBotSettings = typeof userBotSettingsTable.$inferSelect;
+
+export const userBotStatusTable = pgTable("user_bot_status", {
+  username: text("username").primaryKey().references(() => usersTable.username, { onDelete: "cascade" }),
+  autoClaim: boolean("auto_claim").notNull().default(false),
+  autoGiro: boolean("auto_giro").notNull().default(false),
+  autoKL: boolean("auto_kl").notNull().default(false),
+  autoReact: boolean("auto_react").notNull().default(false),
+});
+
+export type UserBotStatus = typeof userBotStatusTable.$inferSelect;

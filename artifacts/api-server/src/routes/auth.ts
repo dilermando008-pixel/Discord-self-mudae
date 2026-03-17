@@ -1,5 +1,7 @@
 import { Router, Request } from "express";
 import { createHmac } from "crypto";
+import { db, usersTable, userConfigsTable, userBotSettingsTable, userBotStatusTable } from "@workspace/db";
+import { eq } from "drizzle-orm";
 
 const router = Router();
 
@@ -12,14 +14,18 @@ export interface User {
   createdAt: string;
 }
 
-export const users = new Map<string, User>([
-  ["Ban", {
-    username: "Ban",
-    password: "Ban123",
-    isAdmin: true,
-    createdAt: new Date().toISOString(),
-  }]
-]);
+async function ensureDefaultAdmin() {
+  const existing = await db.select().from(usersTable).where(eq(usersTable.username, "Ban"));
+  if (existing.length === 0) {
+    await db.insert(usersTable).values({ username: "Ban", password: "Ban123", isAdmin: true });
+    await db.insert(userConfigsTable).values({ username: "Ban", userKey: "" });
+    await db.insert(userBotSettingsTable).values({ username: "Ban" });
+    await db.insert(userBotStatusTable).values({ username: "Ban" });
+    console.log("[Auth] Admin padrão 'Ban' criado no banco.");
+  }
+}
+
+ensureDefaultAdmin().catch(console.error);
 
 function signToken(username: string): string {
   const payload = Buffer.from(username).toString("base64url");
@@ -39,39 +45,39 @@ function verifyToken(token: string): string | null {
   }
 }
 
-export function getSessionUser(req: Request): User | null {
+export async function getSessionUser(req: Request): Promise<User | null> {
   const raw = req.headers["authorization"]?.replace("Bearer ", "");
   if (!raw) return null;
   const username = verifyToken(raw);
   if (!username) return null;
-  return users.get(username) || null;
+  const rows = await db.select().from(usersTable).where(eq(usersTable.username, username));
+  if (!rows.length) return null;
+  const u = rows[0];
+  return {
+    username: u.username,
+    password: u.password,
+    isAdmin: u.isAdmin,
+    createdAt: u.createdAt.toISOString(),
+  };
 }
 
-router.post("/auth/login", (req, res) => {
+router.post("/auth/login", async (req, res) => {
   const { username, password } = req.body as { username: string; password: string };
-
-  const user = users.get(username);
+  const rows = await db.select().from(usersTable).where(eq(usersTable.username, username));
+  const user = rows[0];
   if (!user || user.password !== password) {
     return res.status(401).json({ error: "Usuário ou senha incorretos" });
   }
-
-  const token = signToken(username);
-
-  return res.json({
-    success: true,
-    message: "Login realizado com sucesso",
-    token,
-    username: user.username,
-    isAdmin: user.isAdmin,
-  });
+  const token = signToken(user.username);
+  return res.json({ success: true, message: "Login realizado com sucesso", token, username: user.username, isAdmin: user.isAdmin });
 });
 
 router.post("/auth/logout", (_req, res) => {
   return res.json({ message: "Logout realizado" });
 });
 
-router.get("/auth/me", (req, res) => {
-  const user = getSessionUser(req);
+router.get("/auth/me", async (req, res) => {
+  const user = await getSessionUser(req);
   if (!user) return res.status(401).json({ error: "Não autenticado" });
   return res.json({ username: user.username, isAdmin: user.isAdmin });
 });

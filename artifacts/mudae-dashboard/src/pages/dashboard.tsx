@@ -385,15 +385,15 @@ function ConfigSection({ queryClient }: { queryClient: any }) {
   const [showToken, setShowToken] = useState(false);
   const [saved, setSaved] = useState(false);
 
-  useEffect(() => {
-    if (configData) setUserKey(configData.userKey || "");
-  }, [configData]);
+  const hasToken = !!(configData as any)?.hasToken;
 
   const handleSave = () => {
+    if (!userKey.trim()) return;
     updateConfig({ data: { userKey } }, {
       onSuccess: () => {
         setSaved(true);
-        setTimeout(() => setSaved(false), 2500);
+        setUserKey("");
+        setTimeout(() => setSaved(false), 3000);
         queryClient.invalidateQueries({ queryKey: getGetConfigQueryKey() });
       },
     });
@@ -404,15 +404,33 @@ function ConfigSection({ queryClient }: { queryClient: any }) {
       <div className="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-accent to-primary" />
       <CardHeader className="flex flex-row items-center gap-3 pb-3 border-b border-border/30 pl-8">
         <div className="p-2 rounded-lg bg-accent/10 text-accent"><Settings2 className="w-5 h-5" /></div>
-        <div>
-          <CardTitle className="text-xl neon-text-accent">Configuração Global</CardTitle>
+        <div className="flex-1">
+          <div className="flex items-center gap-3">
+            <CardTitle className="text-xl neon-text-accent">Configuração Global</CardTitle>
+            {!isLoading && (
+              <span className={cn(
+                "text-[10px] font-mono uppercase tracking-widest px-2 py-0.5 rounded-full border",
+                hasToken
+                  ? "bg-green-500/10 text-green-400 border-green-500/30"
+                  : "bg-destructive/10 text-destructive border-destructive/30"
+              )}>
+                {hasToken ? "✓ Token configurado" : "⚠ Sem token"}
+              </span>
+            )}
+          </div>
           <p className="text-sm text-muted-foreground font-mono">Token do usuário Discord — usado por todos os bots</p>
         </div>
       </CardHeader>
       <CardContent className="pt-6 pl-8 space-y-4">
+        {hasToken && (
+          <div className="flex items-center gap-2 p-3 rounded-lg bg-green-500/10 border border-green-500/20 max-w-xl">
+            <ShieldCheck className="w-4 h-4 text-green-400 shrink-0" />
+            <p className="text-sm text-green-300 font-mono">Token salvo com segurança no banco de dados. Para substituir, cole o novo token abaixo.</p>
+          </div>
+        )}
         <div className="space-y-2 max-w-xl">
           <label className="text-xs font-display uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
-            <Terminal className="w-3.5 h-3.5" /> Token do Usuário Discord
+            <Terminal className="w-3.5 h-3.5" /> {hasToken ? "Substituir Token" : "Token do Usuário Discord"}
           </label>
           <div className="relative">
             <Input
@@ -420,7 +438,7 @@ function ConfigSection({ queryClient }: { queryClient: any }) {
               onChange={(e) => setUserKey(e.target.value)}
               type={showToken ? "text" : "password"}
               className="font-mono text-sm bg-background/50 border-accent/20 pr-10"
-              placeholder={isLoading ? "Carregando..." : "Cole seu token aqui"}
+              placeholder={isLoading ? "Carregando..." : hasToken ? "Cole aqui para substituir o token atual" : "Cole seu token Discord aqui"}
             />
             <button
               type="button"
@@ -434,16 +452,16 @@ function ConfigSection({ queryClient }: { queryClient: any }) {
             </button>
           </div>
           <p className="text-[11px] text-muted-foreground">
-            Seu token pessoal do Discord. Nunca compartilhe com ninguém.
+            Token privado — nunca exibido após salvo. Nunca compartilhe com ninguém.
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <Button onClick={handleSave} disabled={isPending || isLoading} className="gap-2">
-            {isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Salvar Token
+          <Button onClick={handleSave} disabled={isPending || isLoading || !userKey.trim()} className="gap-2">
+            {isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} {hasToken ? "Substituir Token" : "Salvar Token"}
           </Button>
           {saved && (
             <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-sm text-green-400 font-mono">
-              ✓ Token salvo com sucesso
+              ✓ Token salvo com segurança
             </motion.span>
           )}
         </div>
