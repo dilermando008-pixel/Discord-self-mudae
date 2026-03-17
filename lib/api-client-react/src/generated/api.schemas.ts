@@ -42,8 +42,13 @@ export interface UserListResponse {
 
 export interface CreateUserRequest {
   username: string;
-  password: string;
+  password?: string;
   isAdmin?: boolean;
+}
+
+export interface ChangePasswordRequest {
+  newPassword: string;
+  currentPassword?: string;
 }
 
 export interface BotStatus {

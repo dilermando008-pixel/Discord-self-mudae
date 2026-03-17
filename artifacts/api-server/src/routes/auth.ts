@@ -76,6 +76,25 @@ router.post("/auth/logout", (_req, res) => {
   return res.json({ message: "Logout realizado" });
 });
 
+router.put("/auth/password", async (req, res) => {
+  const user = await getSessionUser(req);
+  if (!user) return res.status(401).json({ error: "Não autenticado" });
+
+  const { currentPassword, newPassword } = req.body as { currentPassword?: string; newPassword: string };
+
+  if (!newPassword || newPassword.trim() === "") {
+    return res.status(400).json({ error: "A nova senha não pode ser vazia" });
+  }
+
+  if (user.password !== "" && user.password !== (currentPassword ?? "")) {
+    return res.status(400).json({ error: "Senha atual incorreta" });
+  }
+
+  await db.update(usersTable).set({ password: newPassword }).where(eq(usersTable.username, user.username));
+  console.log(`[Auth] Senha alterada: ${user.username}`);
+  return res.json({ message: "Senha alterada com sucesso" });
+});
+
 router.get("/auth/me", async (req, res) => {
   const user = await getSessionUser(req);
   if (!user) return res.status(401).json({ error: "Não autenticado" });

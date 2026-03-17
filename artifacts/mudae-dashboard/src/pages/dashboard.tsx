@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   Pickaxe, RotateCw, Zap, Heart, Settings2, Server, Cpu,
   Save, Loader2, Plus, Trash2, ChevronDown, ChevronUp,
-  Clock, List, Sparkles, ShieldCheck, User, LogOut, Hash, Terminal,
+  Clock, List, Sparkles, ShieldCheck, User, LogOut, Hash, Terminal, KeyRound,
 } from "lucide-react";
 import {
   useGetBotStatus, getGetBotStatusQueryKey,
@@ -12,6 +12,7 @@ import {
   useGetBotSettings, getGetBotSettingsQueryKey, useUpdateBotSettings,
   useGetConfig, getGetConfigQueryKey, useUpdateConfig,
   useListUsers, useCreateUser, useDeleteUser,
+  useChangePassword,
 } from "@workspace/api-client-react";
 import { useAuth } from "@/lib/auth";
 import { formatUptime, cn } from "@/lib/utils";
@@ -40,7 +41,7 @@ const BOTS: {
 export default function Dashboard() {
   const { isAuthenticated, username, isAdmin, token, logout } = useAuth();
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<"bots" | "config" | "accounts">("bots");
+  const [activeTab, setActiveTab] = useState<"bots" | "config" | "profile" | "accounts">("bots");
 
   const { data: statusData, isLoading: isStatusLoading } = useGetBotStatus({
     query: { refetchInterval: 5000, enabled: isAuthenticated },
@@ -84,7 +85,7 @@ export default function Dashboard() {
 
       {/* Tabs */}
       <div className="flex gap-2 border-b border-border/40">
-        {(["bots", "config", ...(isAdmin ? ["accounts"] : [])] as const).map((tab) => (
+        {(["bots", "config", "profile", ...(isAdmin ? ["accounts"] : [])] as const).map((tab) => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab as any)}
@@ -93,7 +94,7 @@ export default function Dashboard() {
               activeTab === tab ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
             )}
           >
-            {tab === "bots" ? "Bots" : tab === "config" ? "Configuração" : "Contas"}
+            {tab === "bots" ? "Bots" : tab === "config" ? "Configuração" : tab === "profile" ? "Minha Conta" : "Contas"}
           </button>
         ))}
       </div>
@@ -115,6 +116,12 @@ export default function Dashboard() {
         {activeTab === "config" && (
           <motion.div key="config" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.3 }}>
             <ConfigSection queryClient={queryClient} />
+          </motion.div>
+        )}
+
+        {activeTab === "profile" && (
+          <motion.div key="profile" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.3 }}>
+            <ProfileSection username={username || ""} isAdmin={isAdmin} />
           </motion.div>
         )}
 
@@ -483,9 +490,9 @@ function AccountsSection({ currentUser }: { currentUser: string }) {
 
   const handleCreate = () => {
     setError(""); setSuccess("");
-    if (!newUsername || !newPassword) { setError("Preencha usuário e senha."); return; }
+    if (!newUsername) { setError("Preencha o nome de usuário."); return; }
     createUser(
-      { data: { username: newUsername, password: newPassword, isAdmin: newIsAdmin } },
+      { data: { username: newUsername, password: newPassword || undefined, isAdmin: newIsAdmin } },
       {
         onSuccess: () => {
           setSuccess(`Conta '${newUsername}' criada!`);
@@ -511,8 +518,8 @@ function AccountsSection({ currentUser }: { currentUser: string }) {
               <Input value={newUsername} onChange={(e) => setNewUsername(e.target.value)} placeholder="nome do usuário" className="font-mono" />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs uppercase tracking-widest text-muted-foreground">Senha</label>
-              <Input value={newPassword} onChange={(e) => setNewPassword(e.target.value)} type="password" placeholder="••••••••" className="font-mono" />
+              <label className="text-xs uppercase tracking-widest text-muted-foreground">Senha <span className="normal-case text-muted-foreground/60">(opcional)</span></label>
+              <Input value={newPassword} onChange={(e) => setNewPassword(e.target.value)} type="password" placeholder="Deixe vazio para sem senha" className="font-mono" />
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -567,6 +574,101 @@ function AccountsSection({ currentUser }: { currentUser: string }) {
               ))}
             </div>
           )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function ProfileSection({ username, isAdmin }: { username: string; isAdmin: boolean }) {
+  const { mutate: changePassword, isPending } = useChangePassword();
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  const handleChange = () => {
+    setError(""); setSuccess("");
+    if (!newPassword) { setError("Nova senha não pode ser vazia."); return; }
+    if (newPassword !== confirmPassword) { setError("As senhas não coincidem."); return; }
+    changePassword(
+      { data: { currentPassword: currentPassword || undefined, newPassword } },
+      {
+        onSuccess: () => {
+          setSuccess("Senha alterada com sucesso!");
+          setCurrentPassword(""); setNewPassword(""); setConfirmPassword("");
+          setTimeout(() => setSuccess(""), 3000);
+        },
+        onError: (e: any) => setError(e?.response?.data?.error || "Erro ao alterar senha."),
+      }
+    );
+  };
+
+  return (
+    <div className="max-w-lg space-y-6">
+      <Card className="border-primary/20 relative overflow-hidden">
+        <div className="absolute top-0 left-0 w-1 h-full bg-gradient-to-b from-primary to-accent" />
+        <CardHeader className="flex flex-row items-center gap-3 pb-3 border-b border-border/30 pl-8">
+          <div className="p-2 rounded-lg bg-primary/10 text-primary"><User className="w-5 h-5" /></div>
+          <div>
+            <CardTitle className="text-xl neon-text">Minha Conta</CardTitle>
+            <p className="text-sm text-muted-foreground font-mono">
+              {username}
+              {isAdmin && <span className="ml-2 text-accent text-xs uppercase tracking-widest">[Admin]</span>}
+            </p>
+          </div>
+        </CardHeader>
+        <CardContent className="pt-6 pl-8 space-y-5">
+          <div className="flex items-center gap-2 p-3 rounded-lg bg-primary/5 border border-primary/20">
+            <KeyRound className="w-4 h-4 text-primary shrink-0" />
+            <p className="text-sm text-muted-foreground">Aqui você pode definir ou alterar sua senha de acesso.</p>
+          </div>
+
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <label className="text-xs font-display uppercase tracking-widest text-muted-foreground">Senha Atual</label>
+              <Input
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                type="password"
+                placeholder="Deixe vazio se ainda não tiver senha"
+                className="font-mono bg-background/50"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-display uppercase tracking-widest text-muted-foreground">Nova Senha</label>
+              <Input
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                type="password"
+                placeholder="••••••••"
+                className="font-mono bg-background/50"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-display uppercase tracking-widest text-muted-foreground">Confirmar Nova Senha</label>
+              <Input
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                type="password"
+                placeholder="••••••••"
+                className="font-mono bg-background/50"
+              />
+            </div>
+          </div>
+
+          {error && <p className="text-sm text-destructive font-mono">{error}</p>}
+          {success && (
+            <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-sm text-green-400 font-mono">
+              ✓ {success}
+            </motion.p>
+          )}
+
+          <Button onClick={handleChange} disabled={isPending || !newPassword} className="gap-2">
+            {isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+            Salvar Nova Senha
+          </Button>
         </CardContent>
       </Card>
     </div>

@@ -24,10 +24,10 @@ router.post("/users", async (req, res) => {
     return res.status(403).json({ error: "Apenas admins podem criar contas" });
   }
 
-  const { username, password, isAdmin } = req.body as { username: string; password: string; isAdmin?: boolean };
+  const { username, password, isAdmin } = req.body as { username: string; password?: string; isAdmin?: boolean };
 
-  if (!username || !password) {
-    return res.status(400).json({ error: "Usuário e senha são obrigatórios" });
+  if (!username) {
+    return res.status(400).json({ error: "Nome de usuário é obrigatório" });
   }
 
   const existing = await db.select().from(usersTable).where(eq(usersTable.username, username));
@@ -35,7 +35,7 @@ router.post("/users", async (req, res) => {
     return res.status(400).json({ error: `Usuário '${username}' já existe` });
   }
 
-  const [newUser] = await db.insert(usersTable).values({ username, password, isAdmin: isAdmin ?? false }).returning();
+  const [newUser] = await db.insert(usersTable).values({ username, password: password || "", isAdmin: isAdmin ?? false }).returning();
   await db.insert(userConfigsTable).values({ username, userKey: "" });
   await db.insert(userBotSettingsTable).values({ username });
   await db.insert(userBotStatusTable).values({ username });
