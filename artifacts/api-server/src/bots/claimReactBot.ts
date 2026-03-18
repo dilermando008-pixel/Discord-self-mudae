@@ -132,38 +132,84 @@ export class ClaimReactBot {
       : [...ALL_KAKERA_TYPES];
   }
 
+  // Busca as reações de uma mensagem via REST API (mais confiável para selfbots)
+  private async fetchReactionsViaRest(channelId: string, messageId: string): Promise<Array<{ emoji: { name: string; id: string | null } }>> {
+    try {
+      const token = (this.client as any).token ?? "";
+      const res = await fetch(`https://discord.com/api/v9/channels/${channelId}/messages/${messageId}`, {
+        headers: {
+          Authorization: token,
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        },
+      });
+      if (!res.ok) return [];
+      const data = await res.json() as any;
+      return data.reactions ?? [];
+    } catch {
+      return [];
+    }
+  }
+
   // Tenta reagir a todas as kakeras encontradas na mensagem
   private async reactToKakera(msg: any) {
     const allowed = this.getAllowedKakera();
     try {
-      // Busca a mensagem atualizada para ter as reações mais recentes
-      let fetched: any = null;
-      try {
-        fetched = await (msg.channel as any).messages.fetch(msg.id);
-      } catch {}
-      const targetMsg = fetched ?? msg;
-      const reactions = (targetMsg as any).reactions?.cache;
-      if (!reactions || reactions.size === 0) {
-        console.log(`[AutoReact] Nenhuma reação encontrada na msg ${msg.id}`);
+      const channelId = msg.channel.id;
+      const msgId = msg.id;
+
+      // Busca reações via REST API (mais confiável que cache do discord.js)
+      const reactions = await this.fetchReactionsViaRest(channelId, msgId);
+
+      if (!reactions.length) {
+        // Silencioso — mensagem sem reações é normal (não é um roll com kakera)
         return;
       }
 
-      for (const [, reaction] of reactions) {
-        const emojiName = reaction.emoji.name ?? "";
+      let foundKakera = false;
+      for (const reaction of reactions) {
+        const emojiName = reaction.emoji?.name ?? "";
         if (isKakeraEmoji(emojiName, allowed)) {
-          const emojiId = reaction.emoji.id;
+          foundKakera = true;
+          const emojiId = reaction.emoji?.id;
           const emojiStr = emojiId ? `${emojiName}:${emojiId}` : emojiName;
+
+          // Reage à mensagem via cliente selfbot
           try {
+            // Tenta pelo objeto de mensagem
+            let targetMsg = msg;
+            try {
+              targetMsg = await (msg.channel as any).messages.fetch(msgId);
+            } catch {}
+
             await targetMsg.react(emojiStr);
-            console.log(`[AutoReact] Reagiu com kakera "${emojiName}" na msg ${msg.id}`);
-            await this.delay(300);
+            console.log(`[AutoReact] ✅ Reagiu com kakera "${emojiName}" no canal ${channelId}`);
+            await this.delay(300 + Math.random() * 200);
           } catch (e: any) {
-            console.error(`[AutoReact] Erro ao reagir com "${emojiName}": ${e?.message}`);
+            // Fallback: reage via REST
+            try {
+              const token = (this.client as any).token ?? "";
+              const encoded = emojiId ? `${emojiName}:${emojiId}` : encodeURIComponent(emojiName);
+              await fetch(`https://discord.com/api/v9/channels/${channelId}/messages/${msgId}/reactions/${encoded}/@me`, {
+                method: "PUT",
+                headers: {
+                  Authorization: token,
+                  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+                },
+              });
+              console.log(`[AutoReact] ✅ Reagiu (REST) com kakera "${emojiName}"`);
+              await this.delay(300);
+            } catch (e2: any) {
+              console.error(`[AutoReact] ❌ Erro ao reagir com "${emojiName}": ${e2?.message}`);
+            }
           }
         }
       }
+
+      if (!foundKakera) {
+        console.log(`[AutoReact] Msg ${msgId} tem reações mas nenhuma kakera dos tipos selecionados`);
+      }
     } catch (e: any) {
-      console.error("[AutoReact] Erro ao buscar reações:", e?.message);
+      console.error("[AutoReact] Erro ao processar kakera:", e?.message);
     }
   }
 
@@ -223,7 +269,8 @@ export class ClaimReactBot {
         if (!isReactChannel && !isClaimChannel) return;
 
         // ---- AUTO REACT: espera e coleta kakeras ----
-        if (this.config.enableAutoReact && isReactChannel) {
+        // Só processa mensagens que têm embeds (rolls de personagens com kakera)
+        if (this.config.enableAutoReact && isReactChannel && msg.embeds?.length > 0) {
           const msgId = msg.id;
           // Evita processar a mesma mensagem duas vezes
           if (!this.processedMessages.has(msgId)) {
@@ -234,8 +281,8 @@ export class ClaimReactBot {
               arr.slice(0, 200).forEach((id) => this.processedMessages.delete(id));
             }
 
-            // Aguarda Mudae adicionar as reações (1.5s)
-            await this.delay(1500 + Math.random() * 500);
+            // Aguarda Mudae adicionar as reações (3s para garantir)
+            await this.delay(3000 + Math.random() * 1000);
             await this.reactToKakera(msg);
           }
         }
@@ -269,32 +316,57 @@ export class ClaimReactBot {
           targetMsg = await (msg.channel as any).messages.fetch(msg.id);
         } catch {}
 
-        const reactions = (targetMsg as any).reactions?.cache;
+        // Busca reações via REST para maior confiabilidade
+        const restReactions = await this.fetchReactionsViaRest(channelId, msg.id);
         let claimed = false;
 
-        if (reactions && reactions.size > 0) {
-          for (const [, reaction] of reactions) {
-            if (isClaimEmoji(reaction.emoji.name)) {
-              const emojiId = reaction.emoji.id;
-              const emojiStr = emojiId
-                ? `${reaction.emoji.name}:${emojiId}`
-                : (reaction.emoji.name ?? "❤️");
-              try {
-                await (targetMsg as any).react(emojiStr);
-                console.log(`[AutoClaim] Claim feito em "${characterName}" com ${emojiStr}`);
-                claimed = true;
-              } catch (e: any) {
-                console.error("[AutoClaim] Erro ao fazer claim:", e?.message);
-              }
-              break;
+        // Procura emoji de claim (coração) nas reações
+        const claimReaction = restReactions.find((r) => isClaimEmoji(r.emoji?.name));
+
+        if (claimReaction) {
+          const emojiId = claimReaction.emoji?.id;
+          const emojiName = claimReaction.emoji?.name ?? "❤️";
+          const emojiStr = emojiId ? `${emojiName}:${emojiId}` : emojiName;
+
+          try {
+            await (targetMsg as any).react(emojiStr);
+            console.log(`[AutoClaim] ✅ Claim em "${characterName}" com ${emojiStr}`);
+            claimed = true;
+          } catch {
+            // Fallback REST
+            try {
+              const token = (this.client as any).token ?? "";
+              const encoded = emojiId ? `${emojiName}:${emojiId}` : encodeURIComponent(emojiName);
+              await fetch(`https://discord.com/api/v9/channels/${channelId}/messages/${msg.id}/reactions/${encoded}/@me`, {
+                method: "PUT",
+                headers: {
+                  Authorization: token,
+                  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+                },
+              });
+              console.log(`[AutoClaim] ✅ Claim (REST) em "${characterName}"`);
+              claimed = true;
+            } catch (e2: any) {
+              console.error("[AutoClaim] ❌ Erro ao fazer claim:", e2?.message);
             }
           }
         }
 
         if (!claimed) {
-          await (targetMsg as any).react("❤️").catch((e: any) =>
-            console.error("[AutoClaim] Fallback ❤️ erro:", e?.message)
-          );
+          // Fallback: tenta reagir com ❤️ padrão via REST
+          try {
+            const token = (this.client as any).token ?? "";
+            await fetch(`https://discord.com/api/v9/channels/${channelId}/messages/${msg.id}/reactions/%E2%9D%A4%EF%B8%8F/@me`, {
+              method: "PUT",
+              headers: {
+                Authorization: token,
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+              },
+            });
+            console.log(`[AutoClaim] ✅ Claim (❤️ fallback) em "${characterName}"`);
+          } catch (e: any) {
+            console.error("[AutoClaim] ❌ Fallback ❤️ erro:", e?.message);
+          }
         }
       } catch (e: any) {
         console.error("[ClaimReact] Erro no messageCreate:", e?.message);

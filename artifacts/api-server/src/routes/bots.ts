@@ -155,13 +155,14 @@ async function syncClaimReactBot(username: string) {
   }
 
   const claimChannels = getChannels(settings.channels.autoClaim);
-  const reactChannels = getChannels(settings.channels.autoReact);
+  // Auto kakera usa os mesmos canais do auto giro
+  const reactChannels = getChannels(settings.channels.autoGiro);
 
   if (enableAutoClaim && !claimChannels.length) {
     console.warn(`[AutoClaim] Nenhum canal configurado para ${username}`);
   }
   if (enableAutoReact && !reactChannels.length) {
-    console.warn(`[AutoReact] Nenhum canal configurado para ${username}`);
+    console.warn(`[AutoReact] Nenhum canal configurado para ${username} (usa canais do AutoGiro)`);
   }
 
   const combinedChannels = [...new Set([...claimChannels, ...reactChannels])];
