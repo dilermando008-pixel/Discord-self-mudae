@@ -2,8 +2,8 @@ import { Client } from "discord.js-selfbot-v13";
 
 const MUDAE_ID = "432610292342587392";
 
-// Emojis de kakera do Mudae (todos os tipos)
-const KAKERA_EMOJI_NAMES = [
+// Todos os tipos de kakera do Mudae
+export const ALL_KAKERA_TYPES = [
   "kakera",
   "kakeraY",
   "kakeraO",
@@ -14,7 +14,9 @@ const KAKERA_EMOJI_NAMES = [
   "kakeraT",
   "kakeraG",
   "kakeraL",
-];
+] as const;
+
+export type KakeraType = typeof ALL_KAKERA_TYPES[number];
 
 // Emojis de claim (coração) do Mudae
 const CLAIM_EMOJI_NAMES = ["💖", "❤️", "💗", "💓", "💕", "🤍"];
@@ -24,6 +26,7 @@ export interface ClaimReactConfig {
   claimChannelIds: string[];
   reactChannelIds: string[];
   wishlist: string;
+  kakeraTypes: string[]; // quais kakeras pegar
   enableAutoClaim: boolean;
   enableAutoReact: boolean;
 }
@@ -64,8 +67,11 @@ function matchesWishlist(
   const normalized = normalizeStr(characterName);
   for (const entry of entries) {
     if (!entry.name) continue;
-    // Compara nome exato ou parcial (suporte a aliases)
-    if (normalized === entry.name || normalized.includes(entry.name) || entry.name.includes(normalized)) {
+    if (
+      normalized === entry.name ||
+      normalized.includes(entry.name) ||
+      entry.name.includes(normalized)
+    ) {
       if (isSuperada && !entry.acceptSuperada) continue;
       return true;
     }
@@ -73,22 +79,21 @@ function matchesWishlist(
   return false;
 }
 
-function isKakeraEmoji(emojiName: string | null | undefined): boolean {
+function isKakeraEmoji(emojiName: string | null | undefined, allowed: string[]): boolean {
   if (!emojiName) return false;
   const lower = emojiName.toLowerCase();
-  return KAKERA_EMOJI_NAMES.some((k) => lower === k.toLowerCase() || lower.includes("kakera"));
+  // Verifica se o nome do emoji está na lista de kakeras permitidos
+  return allowed.some((k) => lower === k.toLowerCase());
 }
 
-function isClaimEmoji(emojiName: string | null | undefined, emojiId?: string | null): boolean {
+function isClaimEmoji(emojiName: string | null | undefined): boolean {
   if (!emojiName) return false;
   if (CLAIM_EMOJI_NAMES.includes(emojiName)) return true;
-  // Mudae usa emoji customizado de coração
-  if (emojiName.toLowerCase().includes("heart") || emojiName.toLowerCase().includes("coracao")) return true;
-  return false;
+  const lower = emojiName.toLowerCase();
+  return lower.includes("heart") || lower.includes("coracao");
 }
 
 function isSuperada(embed: any): boolean {
-  // Personagem "superado" quando footer ou campos contêm "$"
   const footer = embed?.footer?.text ?? "";
   const description = embed?.description ?? "";
   const title = embed?.title ?? "";
@@ -102,7 +107,6 @@ function isSuperada(embed: any): boolean {
 }
 
 function getCharacterName(embed: any): string {
-  // Mudae coloca o nome do personagem em author.name ou title
   return embed?.author?.name ?? embed?.title ?? "";
 }
 
@@ -110,6 +114,8 @@ export class ClaimReactBot {
   private client: Client;
   private config: ClaimReactConfig;
   private running = false;
+  // Controla mensagens já processadas para evitar dupla reação
+  private processedMessages = new Set<string>();
 
   constructor(config: ClaimReactConfig) {
     this.config = config;
@@ -118,6 +124,47 @@ export class ClaimReactBot {
 
   private delay(ms: number) {
     return new Promise<void>((resolve) => setTimeout(resolve, ms));
+  }
+
+  private getAllowedKakera(): string[] {
+    return this.config.kakeraTypes.length > 0
+      ? this.config.kakeraTypes
+      : [...ALL_KAKERA_TYPES];
+  }
+
+  // Tenta reagir a todas as kakeras encontradas na mensagem
+  private async reactToKakera(msg: any) {
+    const allowed = this.getAllowedKakera();
+    try {
+      // Busca a mensagem atualizada para ter as reações mais recentes
+      let fetched: any = null;
+      try {
+        fetched = await (msg.channel as any).messages.fetch(msg.id);
+      } catch {}
+      const targetMsg = fetched ?? msg;
+      const reactions = (targetMsg as any).reactions?.cache;
+      if (!reactions || reactions.size === 0) {
+        console.log(`[AutoReact] Nenhuma reação encontrada na msg ${msg.id}`);
+        return;
+      }
+
+      for (const [, reaction] of reactions) {
+        const emojiName = reaction.emoji.name ?? "";
+        if (isKakeraEmoji(emojiName, allowed)) {
+          const emojiId = reaction.emoji.id;
+          const emojiStr = emojiId ? `${emojiName}:${emojiId}` : emojiName;
+          try {
+            await targetMsg.react(emojiStr);
+            console.log(`[AutoReact] Reagiu com kakera "${emojiName}" na msg ${msg.id}`);
+            await this.delay(300);
+          } catch (e: any) {
+            console.error(`[AutoReact] Erro ao reagir com "${emojiName}": ${e?.message}`);
+          }
+        }
+      }
+    } catch (e: any) {
+      console.error("[AutoReact] Erro ao buscar reações:", e?.message);
+    }
   }
 
   async start() {
@@ -129,76 +176,72 @@ export class ClaimReactBot {
     });
 
     // ============================================================
-    // AUTO REACT - Reage a kakera em mensagens do Mudae
+    // MÉTODO 1: messageReactionAdd — quando Mudae adiciona kakera
     // ============================================================
     this.client.on("messageReactionAdd", async (reaction, user) => {
       try {
         if (!this.config.enableAutoReact) return;
-        if (user.id !== MUDAE_ID) return; // só quando Mudae adiciona reação
-        if (!isKakeraEmoji(reaction.emoji.name)) return;
+        if (user.id !== MUDAE_ID) return;
 
         const channelId = reaction.message.channel.id;
-        const allChannels = [...this.config.reactChannelIds, ...this.config.claimChannelIds];
-        if (!allChannels.includes(channelId)) return;
+        if (!this.config.reactChannelIds.includes(channelId)) return;
 
-        // Não reagir em mensagem própria de autoclaim que não seja do Mudae
         const msg = reaction.message;
         if (msg.author?.id !== MUDAE_ID) return;
 
-        // Pequeno delay para parecer humano
-        await this.delay(300 + Math.random() * 700);
+        const emojiName = reaction.emoji.name ?? "";
+        const allowed = this.getAllowedKakera();
+
+        if (!isKakeraEmoji(emojiName, allowed)) return;
+
+        await this.delay(200 + Math.random() * 500);
+
+        const emojiId = reaction.emoji.id;
+        const emojiStr = emojiId ? `${emojiName}:${emojiId}` : emojiName;
 
         try {
-          const emojiId = reaction.emoji.id;
-          const emojiStr = emojiId
-            ? `${reaction.emoji.name}:${emojiId}`
-            : (reaction.emoji.name ?? "");
-
           await (msg as any).react(emojiStr);
-          console.log(`[AutoReact] Reagiu com kakera ${reaction.emoji.name} no canal ${channelId}`);
+          console.log(`[AutoReact] [ReactionAdd] Reagiu com "${emojiName}" no canal ${channelId}`);
         } catch (e: any) {
-          console.error(`[AutoReact] Erro ao reagir com kakera: ${e?.message}`);
+          console.error(`[AutoReact] [ReactionAdd] Erro: ${e?.message}`);
         }
       } catch (e: any) {
-        console.error("[AutoReact] Erro inesperado:", e?.message);
+        console.error("[AutoReact] Erro em messageReactionAdd:", e?.message);
       }
     });
 
     // ============================================================
-    // AUTO CLAIM - Monitora rolls e clica na reação ❤️ da wish list
+    // MÉTODO 2: messageCreate — detecta mensagens do Mudae e reage
     // ============================================================
     this.client.on("messageCreate", async (msg) => {
       try {
         if (msg.author.id !== MUDAE_ID) return;
-
         const channelId = msg.channel.id;
+        const isReactChannel = this.config.reactChannelIds.includes(channelId);
+        const isClaimChannel = this.config.claimChannelIds.includes(channelId);
 
-        // Auto React via messageCreate: verifica reações após delay
-        if (this.config.enableAutoReact && this.config.reactChannelIds.includes(channelId)) {
-          await this.delay(800 + Math.random() * 400);
-          try {
-            const fetched = await (msg.channel as any).messages.fetch(msg.id).catch(() => null);
-            const reactions = fetched?.reactions?.cache ?? msg.reactions?.cache;
-            if (reactions) {
-              for (const [, reaction] of reactions) {
-                if (isKakeraEmoji(reaction.emoji.name)) {
-                  const emojiId = reaction.emoji.id;
-                  const emojiStr = emojiId
-                    ? `${reaction.emoji.name}:${emojiId}`
-                    : (reaction.emoji.name ?? "");
-                  await msg.react(emojiStr).catch(() => {});
-                  await this.delay(200);
-                }
-              }
+        if (!isReactChannel && !isClaimChannel) return;
+
+        // ---- AUTO REACT: espera e coleta kakeras ----
+        if (this.config.enableAutoReact && isReactChannel) {
+          const msgId = msg.id;
+          // Evita processar a mesma mensagem duas vezes
+          if (!this.processedMessages.has(msgId)) {
+            this.processedMessages.add(msgId);
+            // Limpa set se ficar grande
+            if (this.processedMessages.size > 500) {
+              const arr = [...this.processedMessages];
+              arr.slice(0, 200).forEach((id) => this.processedMessages.delete(id));
             }
-          } catch (e: any) {
-            console.error("[AutoReact] Erro ao buscar reações:", e?.message);
+
+            // Aguarda Mudae adicionar as reações (1.5s)
+            await this.delay(1500 + Math.random() * 500);
+            await this.reactToKakera(msg);
           }
         }
 
-        // Auto Claim: só em canais configurados
-        if (!this.config.enableAutoClaim) return;
-        if (!this.config.claimChannelIds.includes(channelId)) return;
+        // ---- AUTO CLAIM: verifica wishlist e reivindica ----
+        if (!this.config.enableAutoClaim || !isClaimChannel) return;
 
         const embed = msg.embeds?.[0];
         if (!embed) return;
@@ -214,47 +257,41 @@ export class ClaimReactBot {
 
         if (!match) return;
 
-        console.log(`[AutoClaim] Personagem detectado: "${characterName}" (superada: ${superada}) — tentando claim...`);
+        console.log(
+          `[AutoClaim] Detectado: "${characterName}" (superada: ${superada}) — tentando claim...`
+        );
 
-        // Aguarda Mudae adicionar as reações
-        await this.delay(1200 + Math.random() * 800);
+        // Aguarda Mudae adicionar as reações (❤️)
+        await this.delay(1500 + Math.random() * 800);
 
-        // Busca a mensagem atualizada com as reações
         let targetMsg = msg;
         try {
           targetMsg = await (msg.channel as any).messages.fetch(msg.id);
         } catch {}
 
         const reactions = (targetMsg as any).reactions?.cache;
-        if (!reactions || !reactions.size) {
-          // Tenta reagir diretamente com ❤️
-          await (targetMsg as any).react("❤️").catch((e: any) =>
-            console.error("[AutoClaim] Erro ao reagir com ❤️:", e?.message)
-          );
-          return;
-        }
-
-        // Procura a reação de claim (coração) e reage
         let claimed = false;
-        for (const [, reaction] of reactions) {
-          if (isClaimEmoji(reaction.emoji.name, reaction.emoji.id)) {
-            const emojiId = reaction.emoji.id;
-            const emojiStr = emojiId
-              ? `${reaction.emoji.name}:${emojiId}`
-              : (reaction.emoji.name ?? "❤️");
-            try {
-              await (targetMsg as any).react(emojiStr);
-              console.log(`[AutoClaim] Claim realizado em "${characterName}" com ${emojiStr}`);
-              claimed = true;
-            } catch (e: any) {
-              console.error("[AutoClaim] Erro ao fazer claim:", e?.message);
+
+        if (reactions && reactions.size > 0) {
+          for (const [, reaction] of reactions) {
+            if (isClaimEmoji(reaction.emoji.name)) {
+              const emojiId = reaction.emoji.id;
+              const emojiStr = emojiId
+                ? `${reaction.emoji.name}:${emojiId}`
+                : (reaction.emoji.name ?? "❤️");
+              try {
+                await (targetMsg as any).react(emojiStr);
+                console.log(`[AutoClaim] Claim feito em "${characterName}" com ${emojiStr}`);
+                claimed = true;
+              } catch (e: any) {
+                console.error("[AutoClaim] Erro ao fazer claim:", e?.message);
+              }
+              break;
             }
-            break;
           }
         }
 
         if (!claimed) {
-          // Fallback: tenta ❤️ padrão
           await (targetMsg as any).react("❤️").catch((e: any) =>
             console.error("[AutoClaim] Fallback ❤️ erro:", e?.message)
           );
@@ -274,6 +311,7 @@ export class ClaimReactBot {
 
   async stop() {
     this.running = false;
+    this.processedMessages.clear();
     try {
       this.client.destroy();
     } catch {}
@@ -283,8 +321,7 @@ export class ClaimReactBot {
 
   updateConfig(config: Partial<ClaimReactConfig>) {
     this.config = { ...this.config, ...config };
-    // Reaplica configuração ao bot ativo
-    console.log("[ClaimReact] Configuração atualizada");
+    console.log("[ClaimReact] Configuração atualizada — kakeraTypes:", this.config.kakeraTypes);
   }
 
   isRunning() {
@@ -314,7 +351,10 @@ export async function stopClaimReactBot(username: string): Promise<void> {
   }
 }
 
-export async function updateClaimReactBotConfig(username: string, config: Partial<ClaimReactConfig>): Promise<void> {
+export async function updateClaimReactBotConfig(
+  username: string,
+  config: Partial<ClaimReactConfig>
+): Promise<void> {
   const bot = claimReactBots.get(username);
   if (bot) bot.updateConfig(config);
 }

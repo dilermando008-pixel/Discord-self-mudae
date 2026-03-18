@@ -28,6 +28,7 @@ interface BotSettings {
   klDelayReenvio: number;
   wishlist: string;
   autoDk: boolean;
+  kakeraTypes: string;
   channels: BotChannels;
 }
 
@@ -78,6 +79,7 @@ async function getDbSettings(username: string): Promise<BotSettings> {
     return {
       giroInterval: 40000, giroCommand: "$wa", klInterval: 65000, klNumber: 12000,
       klDelayArlp: 1500, klDelayReenvio: 1500, wishlist: "", autoDk: true,
+      kakeraTypes: "kakera,kakeraY,kakeraO,kakeraR,kakeraW,kakeraP,kakeraB,kakeraT,kakeraG,kakeraL",
       channels: { autoClaim: "", autoGiro: "", autoKL: "", autoReact: "" },
     };
   }
@@ -90,6 +92,7 @@ async function getDbSettings(username: string): Promise<BotSettings> {
     klDelayReenvio: s.klDelayReenvio,
     wishlist: s.wishlist,
     autoDk: s.autoDk,
+    kakeraTypes: s.kakeraTypes,
     channels: {
       autoClaim: s.channelAutoClaim,
       autoGiro: s.channelAutoGiro,
@@ -164,11 +167,17 @@ async function syncClaimReactBot(username: string) {
   const combinedChannels = [...new Set([...claimChannels, ...reactChannels])];
   if (!combinedChannels.length) return;
 
+  const kakeraTypes = (settings.kakeraTypes || "")
+    .split(",")
+    .map((k) => k.trim())
+    .filter(Boolean);
+
   await startClaimReactBot(username, {
     token,
     claimChannelIds: claimChannels,
     reactChannelIds: reactChannels,
     wishlist: settings.wishlist,
+    kakeraTypes,
     enableAutoClaim,
     enableAutoReact,
   });
@@ -312,6 +321,7 @@ router.put("/bots/settings", async (req, res) => {
   if (body.klDelayReenvio !== undefined) update.klDelayReenvio = body.klDelayReenvio;
   if (body.wishlist !== undefined) update.wishlist = body.wishlist;
   if (body.autoDk !== undefined) update.autoDk = body.autoDk;
+  if (body.kakeraTypes !== undefined) update.kakeraTypes = body.kakeraTypes;
   if (body.channels) {
     const ch = { ...current.channels, ...body.channels };
     update.channelAutoClaim = ch.autoClaim;
@@ -330,6 +340,7 @@ router.put("/bots/settings", async (req, res) => {
     const newSettings = await getDbSettings(user.username);
     await updateClaimReactBotConfig(user.username, {
       wishlist: newSettings.wishlist,
+      kakeraTypes: newSettings.kakeraTypes.split(",").map((k) => k.trim()).filter(Boolean),
       claimChannelIds: getChannels(newSettings.channels.autoClaim),
       reactChannelIds: getChannels(newSettings.channels.autoReact),
     });

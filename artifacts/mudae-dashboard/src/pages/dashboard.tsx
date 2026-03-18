@@ -24,6 +24,19 @@ import { Button } from "@/components/ui/button";
 
 type BotName = "autoClaim" | "autoGiro" | "autoKL" | "autoReact";
 
+const ALL_KAKERA_TYPES = [
+  { id: "kakera",  label: "Azul",     color: "text-blue-400",   bg: "bg-blue-500/20 border-blue-500/40" },
+  { id: "kakeraY", label: "Amarelo",  color: "text-yellow-400", bg: "bg-yellow-500/20 border-yellow-500/40" },
+  { id: "kakeraO", label: "Laranja",  color: "text-orange-400", bg: "bg-orange-500/20 border-orange-500/40" },
+  { id: "kakeraR", label: "Vermelho", color: "text-red-400",    bg: "bg-red-500/20 border-red-500/40" },
+  { id: "kakeraW", label: "Branco",   color: "text-slate-200",  bg: "bg-slate-200/20 border-slate-200/40" },
+  { id: "kakeraP", label: "Roxo",     color: "text-purple-400", bg: "bg-purple-500/20 border-purple-500/40" },
+  { id: "kakeraB", label: "Az. Esc.", color: "text-indigo-400", bg: "bg-indigo-500/20 border-indigo-500/40" },
+  { id: "kakeraT", label: "Turquesa", color: "text-teal-400",   bg: "bg-teal-500/20 border-teal-500/40" },
+  { id: "kakeraG", label: "Dourado",  color: "text-amber-400",  bg: "bg-amber-500/20 border-amber-500/40" },
+  { id: "kakeraL", label: "Luz",      color: "text-pink-200",   bg: "bg-pink-200/20 border-pink-200/40" },
+];
+
 const BOTS: {
   id: BotName;
   label: string;
@@ -152,6 +165,7 @@ function BotCard({ bot, isActive, isLoading, settings, isSettingsLoading, queryC
   const [localWl, setLocalWl] = useState("");
   const [localDk, setLocalDk] = useState(true);
   const [localChannels, setLocalChannels] = useState({ autoClaim: "", autoGiro: "", autoKL: "", autoReact: "" });
+  const [localKakeraTypes, setLocalKakeraTypes] = useState<string[]>(ALL_KAKERA_TYPES.map(k => k.id));
 
   useEffect(() => {
     if (settings) {
@@ -164,6 +178,9 @@ function BotCard({ bot, isActive, isLoading, settings, isSettingsLoading, queryC
       setLocalWl(settings.wishlist ?? "");
       setLocalDk(settings.autoDk ?? true);
       if (settings.channels) setLocalChannels({ ...settings.channels });
+      if (settings.kakeraTypes) {
+        setLocalKakeraTypes(settings.kakeraTypes.split(",").map((k: string) => k.trim()).filter(Boolean));
+      }
     }
   }, [settings]);
 
@@ -358,7 +375,7 @@ function BotCard({ bot, isActive, isLoading, settings, isSettingsLoading, queryC
                   </div>
                 )}
 
-                {/* Auto React Kakera: auto dk */}
+                {/* Auto React Kakera: auto dk + seleção de tipos */}
                 {bot.id === "autoReact" && (
                   <div className="space-y-3">
                     <div className="flex items-center justify-between p-3 rounded-lg bg-background/50 border border-border/40">
@@ -370,8 +387,46 @@ function BotCard({ bot, isActive, isLoading, settings, isSettingsLoading, queryC
                       </div>
                       <Switch checked={localDk} onCheckedChange={(v) => { setLocalDk(v); save({ autoDk: v }); }} disabled={isSaving} />
                     </div>
-                    <div className="p-2.5 rounded-md bg-pink-500/10 border border-pink-500/20">
-                      <p className="text-[11px] text-pink-300 font-mono">✦ Reage com <strong>C</strong> em todas as kakeras detectadas</p>
+
+                    {/* Seleção de tipos de kakera */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
+                          <Sparkles className="w-3.5 h-3.5" /> Tipos de Kakera
+                        </label>
+                        <div className="flex gap-1">
+                          <button onClick={() => setLocalKakeraTypes(ALL_KAKERA_TYPES.map(k => k.id))}
+                            className="text-[10px] text-primary hover:text-primary/80 font-mono uppercase tracking-wider">Todos</button>
+                          <span className="text-muted-foreground text-[10px]">/</span>
+                          <button onClick={() => setLocalKakeraTypes([])}
+                            className="text-[10px] text-muted-foreground hover:text-foreground font-mono uppercase tracking-wider">Nenhum</button>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {ALL_KAKERA_TYPES.map((kt) => {
+                          const selected = localKakeraTypes.includes(kt.id);
+                          return (
+                            <button
+                              key={kt.id}
+                              onClick={() => setLocalKakeraTypes(prev =>
+                                prev.includes(kt.id)
+                                  ? prev.filter(k => k !== kt.id)
+                                  : [...prev, kt.id]
+                              )}
+                              className={cn(
+                                "px-2 py-1 rounded-md text-[11px] font-mono border transition-all duration-150",
+                                selected ? `${kt.bg} ${kt.color} font-bold` : "bg-background border-border/30 text-muted-foreground opacity-50"
+                              )}
+                            >
+                              {kt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <Button size="sm" className="h-7 px-3 text-xs w-full" onClick={() => save({ kakeraTypes: localKakeraTypes.join(",") })} disabled={isSaving}>
+                        {isSaving ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Save className="w-3 h-3 mr-1" />}
+                        Salvar seleção de kakera
+                      </Button>
                     </div>
                   </div>
                 )}

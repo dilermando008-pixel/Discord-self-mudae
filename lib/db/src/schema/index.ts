@@ -30,6 +30,7 @@ export const userBotSettingsTable = pgTable("user_bot_settings", {
   klDelayReenvio: integer("kl_delay_reenvio").notNull().default(1500),
   wishlist: text("wishlist").notNull().default(""),
   autoDk: boolean("auto_dk").notNull().default(true),
+  kakeraTypes: text("kakera_types").notNull().default("kakera,kakeraY,kakeraO,kakeraR,kakeraW,kakeraP,kakeraB,kakeraT,kakeraG,kakeraL"),
   channelAutoClaim: text("channel_auto_claim").notNull().default(""),
   channelAutoGiro: text("channel_auto_giro").notNull().default(""),
   channelAutoKL: text("channel_auto_kl").notNull().default(""),
