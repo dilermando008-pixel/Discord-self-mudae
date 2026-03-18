@@ -2,6 +2,7 @@ import { Router } from "express";
 import { getSessionUser } from "./auth";
 import { getDiscordToken } from "./config";
 import { startKLBot, stopKLBot } from "../bots/klBot";
+import { startClaimReactBot, stopClaimReactBot, updateClaimReactBotConfig } from "../bots/claimReactBot";
 import { db, userBotSettingsTable, userBotStatusTable, usersTable, userConfigsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
@@ -74,12 +75,11 @@ async function getDbSettings(username: string): Promise<BotSettings> {
   const rows = await db.select().from(userBotSettingsTable).where(eq(userBotSettingsTable.username, username));
   const s = rows[0];
   if (!s) {
-    const defaults: BotSettings = {
+    return {
       giroInterval: 40000, giroCommand: "$wa", klInterval: 65000, klNumber: 12000,
       klDelayArlp: 1500, klDelayReenvio: 1500, wishlist: "", autoDk: true,
       channels: { autoClaim: "", autoGiro: "", autoKL: "", autoReact: "" },
     };
-    return defaults;
   }
   return {
     giroInterval: s.giroInterval,
@@ -132,6 +132,50 @@ function stopBotInterval(username: string, botName: BotName) {
   }
 }
 
+// Gerencia o ClaimReactBot combinado (autoClaim + autoReact compartilham o mesmo cliente Discord)
+async function syncClaimReactBot(username: string) {
+  const settings = await getDbSettings(username);
+  const status = await getDbStatus(username);
+  const token = await getDiscordToken(username);
+
+  const enableAutoClaim = status.autoClaim;
+  const enableAutoReact = status.autoReact;
+
+  if (!enableAutoClaim && !enableAutoReact) {
+    await stopClaimReactBot(username);
+    return;
+  }
+
+  if (!token) {
+    console.warn(`[ClaimReact] Token não configurado para ${username}`);
+    return;
+  }
+
+  const claimChannels = getChannels(settings.channels.autoClaim);
+  const reactChannels = getChannels(settings.channels.autoReact);
+
+  if (enableAutoClaim && !claimChannels.length) {
+    console.warn(`[AutoClaim] Nenhum canal configurado para ${username}`);
+  }
+  if (enableAutoReact && !reactChannels.length) {
+    console.warn(`[AutoReact] Nenhum canal configurado para ${username}`);
+  }
+
+  const combinedChannels = [...new Set([...claimChannels, ...reactChannels])];
+  if (!combinedChannels.length) return;
+
+  await startClaimReactBot(username, {
+    token,
+    claimChannelIds: claimChannels,
+    reactChannelIds: reactChannels,
+    wishlist: settings.wishlist,
+    enableAutoClaim,
+    enableAutoReact,
+  });
+
+  console.log(`[ClaimReact] Iniciado para ${username} — AutoClaim: ${enableAutoClaim} | AutoReact: ${enableAutoReact}`);
+}
+
 async function startBot(username: string, botName: BotName) {
   const settings = await getDbSettings(username);
   const intervals = getUserIntervals(username);
@@ -161,30 +205,31 @@ async function startBot(username: string, botName: BotName) {
     console.log(`[KL] Bot iniciado para ${username}`);
   }
 
-  if (botName === "autoClaim") {
-    const channels = getChannels(settings.channels.autoClaim);
-    if (!channels.length) { console.warn(`[Claim] Nenhum canal configurado para ${username}`); return; }
-    console.log(`[Claim] Monitorando para ${username} — WL: ${settings.wishlist || "(vazia)"}`);
-  }
-
-  if (botName === "autoReact") {
-    const channels = getChannels(settings.channels.autoReact);
-    if (!channels.length) { console.warn(`[Kakera Chaos] Nenhum canal configurado para ${username}`); return; }
-    if (settings.autoDk) {
-      const run = async () => {
-        const token = await getDiscordToken(username);
-        for (const ch of channels) { await sendDiscordMessage(token, ch, "$dk"); await delay(800); }
-      };
-      run();
-      intervals[botName] = setInterval(run, 86400000);
-      console.log(`[Kakera Chaos] Auto $dk ativado para ${username}`);
+  // autoClaim e autoReact são gerenciados juntos pelo ClaimReactBot
+  if (botName === "autoClaim" || botName === "autoReact") {
+    // Auto $dk uma vez por dia (apenas quando autoReact ativo)
+    if (botName === "autoReact" && settings.autoDk) {
+      const channels = getChannels(settings.channels.autoReact);
+      if (channels.length) {
+        const runDk = async () => {
+          const token = await getDiscordToken(username);
+          for (const ch of channels) { await sendDiscordMessage(token, ch, "$dk"); await delay(800); }
+        };
+        runDk();
+        intervals["autoReact"] = setInterval(runDk, 86400000);
+        console.log(`[AutoReact] Auto $dk ativado para ${username}`);
+      }
     }
+    await syncClaimReactBot(username);
   }
 }
 
 async function stopBot(username: string, botName: BotName) {
   stopBotInterval(username, botName);
   if (botName === "autoKL") await stopKLBot(username);
+  if (botName === "autoClaim" || botName === "autoReact") {
+    await syncClaimReactBot(username);
+  }
 }
 
 async function restoreActiveBots() {
@@ -277,6 +322,17 @@ router.put("/bots/settings", async (req, res) => {
 
   if (Object.keys(update).length) {
     await db.update(userBotSettingsTable).set(update).where(eq(userBotSettingsTable.username, user.username));
+  }
+
+  // Atualiza o ClaimReactBot se estiver ativo com os novos settings
+  const status = await getDbStatus(user.username);
+  if (status.autoClaim || status.autoReact) {
+    const newSettings = await getDbSettings(user.username);
+    await updateClaimReactBotConfig(user.username, {
+      wishlist: newSettings.wishlist,
+      claimChannelIds: getChannels(newSettings.channels.autoClaim),
+      reactChannelIds: getChannels(newSettings.channels.autoReact),
+    });
   }
 
   console.log(`[Bot Settings] ${user.username}: configurações salvas`);
