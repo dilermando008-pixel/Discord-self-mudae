@@ -82,9 +82,11 @@ function matchesWishlist(
 }
 
 // Nomes exatos dos kakeras não-Chaos (usados para detectar Chaos por exclusão)
+// kakeraD / kakeraD2 = variantes da Escura (Dark) — NÃO são Chaos
 const KNOWN_NON_CHAOS_KAKERA = [
   "kakerap", "kakerab", "kakerat", "kakerag", "kakeray",
   "kakerao", "kakerar", "kakeraw", "kakeral", "kakera",
+  "kakerad", "kakerad2", "kakerad3",
 ];
 
 function isKakeraEmoji(emojiName: string | null | undefined, allowed: string[]): boolean {
