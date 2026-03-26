@@ -87,10 +87,38 @@ export class KLBot {
       const conteudo = mensagem.content;
       const channel = mensagem.channel;
 
-      if (
+      // Muitos pins (PT / EN / ES / FR)
+      const ePinsCheiOs =
         conteudo.includes("você tem muitos pins") ||
-        conteudo.includes("you have too many pins")
-      ) {
+        conteudo.includes("you have too many pins") ||
+        conteudo.includes("tienes demasiados pins") ||
+        conteudo.includes("tu as trop d'épingles") ||
+        conteudo.includes("vous avez trop d'épingles");
+
+      // Sem kakera (PT / EN / ES / FR)
+      const eSemKakera =
+        conteudo.includes("você não tem kakera suficiente") ||
+        conteudo.includes("you don't have enough kakera") ||
+        conteudo.includes("no tienes suficiente kakera") ||
+        conteudo.includes("tu n'as pas assez de kakera");
+
+      // Confirmação de gasto (PT / EN / ES / FR)
+      const eConfirmacao =
+        conteudo.includes("Você deseja gastar") ||
+        conteudo.includes("Do you want to spend") ||
+        conteudo.includes("¿Quieres gastar") ||
+        conteudo.includes("¿Deseas gastar") ||
+        conteudo.includes("Veux-tu dépenser") ||
+        conteudo.includes("Voulez-vous dépenser");
+
+      // Comando sendo processado (PT / EN / ES / FR)
+      const eProcessando =
+        conteudo.includes("A kakera command is being processed") ||
+        conteudo.includes("Um comando kakera está sendo processado") ||
+        conteudo.includes("Un comando kakera está siendo procesado") ||
+        conteudo.includes("Une commande kakera est en cours");
+
+      if (ePinsCheiOs) {
         try {
           await (channel as any).send("$arlp");
           console.log(`[KL Bot] Enviou $arlp (pins cheios) no canal ${channel.id}`);
@@ -99,16 +127,10 @@ export class KLBot {
         } catch (e) {
           console.error("[KL Bot] Erro ao enviar $arlp:", e);
         }
-      } else if (
-        conteudo.includes("você não tem kakera suficiente") ||
-        conteudo.includes("you don't have enough kakera")
-      ) {
+      } else if (eSemKakera) {
         console.log(`[KL Bot] Sem kakera suficiente, parando loop no canal ${channel.id}`);
         this.loopAtivo = false;
-      } else if (
-        (conteudo.includes("Você deseja gastar") || conteudo.includes("Do you want to spend")) &&
-        !state.aguardandoConfirmacao
-      ) {
+      } else if (eConfirmacao && !state.aguardandoConfirmacao) {
         state.aguardandoConfirmacao = true;
         try {
           await (channel as any).send("y");
@@ -116,10 +138,7 @@ export class KLBot {
         } catch (e) {
           console.error("[KL Bot] Erro ao enviar y:", e);
         }
-      } else if (
-        conteudo.includes("A kakera command is being processed") ||
-        conteudo.includes("Um comando kakera está sendo processado")
-      ) {
+      } else if (eProcessando) {
         await this.delay(this.config.delayReenvio);
         await this.enviarKL(channel);
       } else {
