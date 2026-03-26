@@ -322,18 +322,6 @@ export class ClaimReactBot {
       // Sem isso, Discord não envia eventos de reação para user accounts (lazy guild model)
       this.subscribeToMudaeChannels();
 
-      // $dk automático: envia na inicialização e depois a cada 23h para repor poder
-      if (this.config.autoDk && this.config.enableAutoReact) {
-        // Pequeno delay inicial para o client estar pronto
-        setTimeout(async () => {
-          await this.sendDkToAllChannels("inicialização");
-        }, 5000);
-
-        if (this.dkInterval) clearInterval(this.dkInterval);
-        this.dkInterval = setInterval(async () => {
-          await this.sendDkToAllChannels("diário");
-        }, 23 * 60 * 60 * 1000); // a cada 23h
-      }
     });
 
     // ============================================================
