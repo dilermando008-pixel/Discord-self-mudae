@@ -49,15 +49,31 @@ function normalizeStr(s: string): string {
 }
 
 function parseWishlist(wishlist: string): WishEntry[] {
-  return wishlist
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .map((s) => {
-      const acceptSuperada = s.startsWith("$");
-      const name = normalizeStr(acceptSuperada ? s.slice(1).trim() : s);
-      return { name, acceptSuperada };
-    });
+  // Suporta múltiplos formatos:
+  // 1. Vírgulas:      "Nami, $Mai Sakurajima, $2B"
+  // 2. Espaço + $:   "Nami $Mai Sakurajima $2B"
+  // 3. Misto:        "Nami $Mai Sakurajima, $2B"
+  // Em todos os casos, $ indica início de nova entrada E aceita superada.
+  const entries: WishEntry[] = [];
+  const commaParts = wishlist.split(",");
+
+  for (const commaPart of commaParts) {
+    const trimmed = commaPart.trim();
+    if (!trimmed) continue;
+
+    const startsWithDollar = trimmed.startsWith("$");
+    const dollarParts = trimmed.split("$");
+
+    for (let i = 0; i < dollarParts.length; i++) {
+      const part = dollarParts[i].trim();
+      if (!part) continue;
+      const acceptSuperada = i > 0 || startsWithDollar;
+      const name = normalizeStr(part);
+      if (name) entries.push({ name, acceptSuperada });
+    }
+  }
+
+  return entries;
 }
 
 function matchesWishlist(
@@ -500,11 +516,13 @@ export class ClaimReactBot {
 
         let claimed = false;
 
-        // Procura o botão de claim (❤️) nos components do Mudae e clica nele
+        // MÉTODO 1: Procura botão de claim (❤️) nos components do Mudae e clica nele
         const components: any[] = targetMsg.components ?? [];
         for (const row of components) {
           for (const button of (row.components ?? [])) {
-            if (button.type !== "BUTTON" || button.disabled) continue;
+            // discord.js-selfbot-v13 pode retornar type como "BUTTON" ou 2
+            const isBtn = button.type === "BUTTON" || button.type === 2;
+            if (!isBtn || button.disabled) continue;
             const emojiName: string = button.emoji?.name ?? "";
             if (!isClaimEmoji(emojiName)) continue;
 
@@ -525,8 +543,27 @@ export class ClaimReactBot {
           if (claimed) break;
         }
 
+        // MÉTODO 2: Fallback — Mudae legacy usa emoji reaction (❤️) em vez de botão
         if (!claimed) {
-          console.log(`[AutoClaim] ⚠️ Nenhum botão de claim encontrado para "${characterName}"`);
+          const reactionCache: Map<any, any> = targetMsg?.reactions?.cache ?? new Map();
+          for (const [, reaction] of reactionCache) {
+            const emojiName = reaction?.emoji?.name ?? "";
+            if (!isClaimEmoji(emojiName)) continue;
+            const emojiId = reaction?.emoji?.id ?? null;
+            const emojiStr = emojiId ? `${emojiName}:${emojiId}` : emojiName;
+            try {
+              await targetMsg.react(emojiStr);
+              console.log(`[AutoClaim] ✅ Claim "${characterName}" via reação ${emojiStr}`);
+              claimed = true;
+            } catch (e: any) {
+              console.error(`[AutoClaim] ❌ Erro ao reagir para claim: ${e?.message}`);
+            }
+            break;
+          }
+        }
+
+        if (!claimed) {
+          console.log(`[AutoClaim] ⚠️ Nenhum método de claim encontrado para "${characterName}"`);
         }
       } catch (e: any) {
         console.error("[ClaimReact] Erro no messageCreate:", e?.message);
