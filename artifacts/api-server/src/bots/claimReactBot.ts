@@ -446,10 +446,9 @@ export class ClaimReactBot {
               console.log(`[AutoReact] 🔍 Mudae detectado no canal ${channelId}: "${embedTitle}" — verificando botões...`);
               await this.clickKakeraButtons(msg);
             } else if (hasEmbeds) {
-              // FALLBACK: Mudae legacy usa emoji reactions
-              // Aguarda brevemente o Mudae adicionar as reações
+              // FALLBACK: Mudae legacy usa emoji reactions via messageReactionAdd (event-driven, sem delay)
+              // reactToKakera aqui serve apenas como safety net caso messageReactionAdd não dispare
               console.log(`[AutoReact] 🔍 Embed Mudae detectado no canal ${channelId}: "${embedTitle}" — aguardando reações...`);
-              await this.delay(800);
               await this.reactToKakera(msg);
             }
           }
