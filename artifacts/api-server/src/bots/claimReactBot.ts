@@ -112,14 +112,6 @@ function getCharacterName(embed: any): string {
   return embed?.author?.name ?? embed?.title ?? "";
 }
 
-// Padrões de mensagem do Mudae que indicam cooldown de reação kakera
-// Formato real: "bandidottz3, Você não pode reagir a um kakera antes 2 min. ($ku)"
-const LOW_POWER_PATTERNS = [
-  "não pode reagir a um kakera antes",  // PT — formato real do Mudae
-  "cannot react to a kakera before",    // EN
-  "vous ne pouvez pas réagir",          // FR
-  "($ku)",                              // Mudae sempre inclui ($ku) na mensagem de cooldown
-];
 
 export class ClaimReactBot {
   private client: Client;
@@ -322,6 +314,17 @@ export class ClaimReactBot {
       // Sem isso, Discord não envia eventos de reação para user accounts (lazy guild model)
       this.subscribeToMudaeChannels();
 
+      // $dk automático: envia na inicialização e depois a cada 23h para repor poder
+      if (this.config.autoDk && this.config.enableAutoReact) {
+        setTimeout(async () => {
+          await this.sendDkToAllChannels("inicialização");
+        }, 5000);
+
+        if (this.dkInterval) clearInterval(this.dkInterval);
+        this.dkInterval = setInterval(async () => {
+          await this.sendDkToAllChannels("diário");
+        }, 23 * 60 * 60 * 1000);
+      }
     });
 
     // ============================================================
@@ -418,26 +421,6 @@ export class ClaimReactBot {
             }
           }
 
-          // ---- DETECÇÃO DE COOLDOWN ($ku) ----
-          // Mensagem real: "bandidottz3, Você não pode reagir a um kakera antes 2 min. ($ku)"
-          // O Mudae envia como texto simples (sem embed), então checamos msg.content
-          if (this.config.autoDk) {
-            const content = (msg.content ?? "").toLowerCase();
-            const isOnCooldown = LOW_POWER_PATTERNS.some((p) => content.includes(p));
-            if (isOnCooldown) {
-              const cooldownNow = Date.now();
-              if (cooldownNow - this.lastDkSentAt >= 5 * 60 * 1000) {
-                this.lastDkSentAt = cooldownNow;
-                console.log(`[AutoReact] ⚡ Cooldown kakera detectado! Enviando $ku no canal ${channelId}...`);
-                try {
-                  await (msg.channel as any).send("$ku");
-                  console.log(`[AutoReact] ✅ $ku enviado no canal ${channelId}`);
-                } catch (e: any) {
-                  console.error(`[AutoReact] ❌ Erro ao enviar $ku: ${e?.message}`);
-                }
-              }
-            }
-          }
         }
 
         // ---- AUTO CLAIM: verifica wishlist e reivindica ----
