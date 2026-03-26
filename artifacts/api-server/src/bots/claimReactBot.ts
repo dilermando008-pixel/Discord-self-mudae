@@ -29,6 +29,7 @@ export interface ClaimReactConfig {
   kakeraTypes: string[]; // quais kakeras pegar
   enableAutoClaim: boolean;
   enableAutoReact: boolean;
+  autoDk: boolean; // envia $dk diariamente e ao detectar falta de poder
 }
 
 interface WishEntry {
@@ -110,12 +111,28 @@ function getCharacterName(embed: any): string {
   return embed?.author?.name ?? embed?.title ?? "";
 }
 
+// Padrões de mensagem do Mudae que indicam falta de poder de reação
+const LOW_POWER_PATTERNS = [
+  "not enough power",
+  "pouvoir insuffisant",
+  "sem poder",
+  "you don't have enough",
+  "você não tem poder",
+  "vous n'avez pas",
+  "power: 0",
+  "0/10",
+];
+
 export class ClaimReactBot {
   private client: Client;
   private config: ClaimReactConfig;
   private running = false;
   // Controla mensagens já processadas para evitar dupla reação
   private processedMessages = new Set<string>();
+  // Timer do $dk diário
+  private dkInterval: ReturnType<typeof setInterval> | null = null;
+  // Evita enviar $dk múltiplas vezes em sequência
+  private lastDkSentAt = 0;
 
   constructor(config: ClaimReactConfig) {
     this.config = config;
@@ -129,6 +146,30 @@ export class ClaimReactBot {
 
   private delay(ms: number) {
     return new Promise<void>((resolve) => setTimeout(resolve, ms));
+  }
+
+  // Envia $dk em todos os canais de react para repor o poder de reação
+  private async sendDkToAllChannels(reason: string) {
+    const now = Date.now();
+    // Cooldown de 5 minutos entre envios de $dk para evitar spam
+    if (now - this.lastDkSentAt < 5 * 60 * 1000) return;
+    this.lastDkSentAt = now;
+
+    const channels = this.config.reactChannelIds;
+    if (!channels.length) return;
+    console.log(`[AutoReact] 💠 Enviando $dk (${reason}) em ${channels.length} canal(is)...`);
+    for (const channelId of channels) {
+      try {
+        const ch = this.client.channels.cache.get(channelId) as any;
+        if (ch?.send) {
+          await ch.send("$dk");
+          console.log(`[AutoReact] ✅ $dk enviado no canal ${channelId}`);
+        }
+      } catch (e: any) {
+        console.error(`[AutoReact] ❌ Erro ao enviar $dk no canal ${channelId}: ${e?.message}`);
+      }
+      await this.delay(1000);
+    }
   }
 
   private getAllowedKakera(): string[] {
@@ -282,6 +323,19 @@ export class ClaimReactBot {
       // Subscreve aos canais Mudae no gateway para receber MESSAGE_REACTION_ADD
       // Sem isso, Discord não envia eventos de reação para user accounts (lazy guild model)
       this.subscribeToMudaeChannels();
+
+      // $dk automático: envia na inicialização e depois a cada 23h para repor poder
+      if (this.config.autoDk && this.config.enableAutoReact) {
+        // Pequeno delay inicial para o client estar pronto
+        setTimeout(async () => {
+          await this.sendDkToAllChannels("inicialização");
+        }, 5000);
+
+        if (this.dkInterval) clearInterval(this.dkInterval);
+        this.dkInterval = setInterval(async () => {
+          await this.sendDkToAllChannels("diário");
+        }, 23 * 60 * 60 * 1000); // a cada 23h
+      }
     });
 
     // ============================================================
@@ -347,11 +401,14 @@ export class ClaimReactBot {
         if (!isReactChannel && !isClaimChannel) return;
 
         // ---- AUTO REACT: coleta kakeras via botão ou reação ----
-        // Só processa mensagens que têm embeds (rolls de personagens com kakera)
-        if (this.config.enableAutoReact && isReactChannel && msg.embeds?.length > 0) {
+        if (this.config.enableAutoReact && isReactChannel) {
           const msgId = msg.id;
-          // Evita processar a mesma mensagem duas vezes
-          if (!this.processedMessages.has(msgId)) {
+          const hasEmbeds = (msg.embeds?.length ?? 0) > 0;
+          const hasComponents = (msg.components?.length ?? 0) > 0;
+
+          // Processa: mensagens com embeds OU mensagens com botões sem embed
+          // (Kakera Chaos pode aparecer como mensagem sem embed mas com botões de kakera)
+          if ((hasEmbeds || hasComponents) && !this.processedMessages.has(msgId)) {
             this.processedMessages.add(msgId);
             // Limpa set se ficar grande
             if (this.processedMessages.size > 500) {
@@ -359,20 +416,33 @@ export class ClaimReactBot {
               arr.slice(0, 200).forEach((id) => this.processedMessages.delete(id));
             }
 
-            const embedTitle = msg.embeds[0]?.author?.name ?? msg.embeds[0]?.title ?? "(sem título)";
-            const hasComponents = (msg.components?.length ?? 0) > 0;
+            const embedTitle = msg.embeds[0]?.author?.name ?? msg.embeds[0]?.title ?? msg.content?.slice(0, 40) ?? "(mensagem Mudae)";
 
             if (hasComponents) {
               // MÉTODO PRINCIPAL: Mudae moderno usa botões (components)
-              // Clica imediatamente — sem delay necessário
-              console.log(`[AutoReact] 🔍 Embed Mudae detectado no canal ${channelId}: "${embedTitle}" — verificando botões...`);
+              // Inclui Kakera Chaos (mais botões que o normal) e rolls regulares
+              console.log(`[AutoReact] 🔍 Mudae detectado no canal ${channelId}: "${embedTitle}" — verificando botões...`);
               await this.clickKakeraButtons(msg);
-            } else {
+            } else if (hasEmbeds) {
               // FALLBACK: Mudae legacy usa emoji reactions
               // Aguarda o Mudae adicionar as reações (4s para garantir)
               console.log(`[AutoReact] 🔍 Embed Mudae detectado no canal ${channelId}: "${embedTitle}" — aguardando reações...`);
               await this.delay(4000 + Math.random() * 1000);
               await this.reactToKakera(msg);
+            }
+          }
+
+          // ---- DETECÇÃO DE FALTA DE PODER ----
+          // Quando Mudae indica que o usuário não tem poder para reagir, envia $dk
+          if (this.config.autoDk && hasEmbeds) {
+            const content = (msg.content ?? "").toLowerCase();
+            const embedDesc = (msg.embeds?.[0]?.description ?? "").toLowerCase();
+            const embedFooter = (msg.embeds?.[0]?.footer?.text ?? "").toLowerCase();
+            const fullText = `${content} ${embedDesc} ${embedFooter}`;
+            const isLowPower = LOW_POWER_PATTERNS.some((p) => fullText.includes(p));
+            if (isLowPower) {
+              console.log(`[AutoReact] ⚡ Falta de poder detectada via mensagem! Enviando $dk...`);
+              await this.sendDkToAllChannels("sem poder");
             }
           }
         }
@@ -455,6 +525,10 @@ export class ClaimReactBot {
   async stop() {
     this.running = false;
     this.processedMessages.clear();
+    if (this.dkInterval) {
+      clearInterval(this.dkInterval);
+      this.dkInterval = null;
+    }
     try {
       this.client.destroy();
     } catch {}

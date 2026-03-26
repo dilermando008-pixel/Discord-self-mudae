@@ -181,6 +181,7 @@ async function syncClaimReactBot(username: string) {
     kakeraTypes,
     enableAutoClaim,
     enableAutoReact,
+    autoDk: settings.autoDk,
   });
 
   console.log(`[ClaimReact] Iniciado para ${username} — AutoClaim: ${enableAutoClaim} | AutoReact: ${enableAutoReact}`);
@@ -216,20 +217,8 @@ async function startBot(username: string, botName: BotName) {
   }
 
   // autoClaim e autoReact são gerenciados juntos pelo ClaimReactBot
+  // O $dk automático agora é gerenciado internamente pelo ClaimReactBot (autoDk config)
   if (botName === "autoClaim" || botName === "autoReact") {
-    // Auto $dk uma vez por dia (apenas quando autoReact ativo)
-    if (botName === "autoReact" && settings.autoDk) {
-      const channels = getChannels(settings.channels.autoReact);
-      if (channels.length) {
-        const runDk = async () => {
-          const token = await getDiscordToken(username);
-          for (const ch of channels) { await sendDiscordMessage(token, ch, "$dk"); await delay(800); }
-        };
-        runDk();
-        intervals["autoReact"] = setInterval(runDk, 86400000);
-        console.log(`[AutoReact] Auto $dk ativado para ${username}`);
-      }
-    }
     await syncClaimReactBot(username);
   }
 }
@@ -343,7 +332,8 @@ router.put("/bots/settings", async (req, res) => {
       wishlist: newSettings.wishlist,
       kakeraTypes: newSettings.kakeraTypes.split(",").map((k) => k.trim()).filter(Boolean),
       claimChannelIds: getChannels(newSettings.channels.autoClaim),
-      reactChannelIds: getChannels(newSettings.channels.autoReact),
+      reactChannelIds: getChannels(newSettings.channels.autoGiro), // kakera usa canais do autoGiro
+      autoDk: newSettings.autoDk,
     });
   }
 
