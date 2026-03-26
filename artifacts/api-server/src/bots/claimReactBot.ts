@@ -81,11 +81,29 @@ function matchesWishlist(
   return false;
 }
 
+// Nomes exatos dos kakeras não-Chaos (usados para detectar Chaos por exclusão)
+const KNOWN_NON_CHAOS_KAKERA = [
+  "kakerap", "kakerab", "kakerat", "kakerag", "kakeray",
+  "kakerao", "kakerar", "kakeraw", "kakeral", "kakera",
+];
+
 function isKakeraEmoji(emojiName: string | null | undefined, allowed: string[]): boolean {
   if (!emojiName) return false;
   const lower = emojiName.toLowerCase();
-  // Verifica se o nome do emoji está na lista de kakeras permitidos
-  return allowed.some((k) => lower === k.toLowerCase());
+
+  // Match direto pelo nome exato
+  if (allowed.some((k) => lower === k.toLowerCase())) return true;
+
+  // Fallback para Chaos: se kakeraC está permitido e o emoji começa com "kakera"
+  // mas não é nenhum dos tipos conhecidos, trata como kakeraC
+  // (o nome real do emoji Chaos no Discord pode ser diferente de "kakeraC")
+  if (allowed.some((k) => k.toLowerCase() === "kakerac")) {
+    if (lower.startsWith("kakera") && !KNOWN_NON_CHAOS_KAKERA.includes(lower)) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 function isClaimEmoji(emojiName: string | null | undefined): boolean {
@@ -193,7 +211,8 @@ export class ClaimReactBot {
         const emojiName: string = button.emoji?.name ?? "";
         if (!isKakeraEmoji(emojiName, allowed)) continue;
 
-        console.log(`[AutoReact] 🎯 Botão kakera "${emojiName}" detectado no canal ${channelId}! Clicando...`);
+        const isChaos = !KNOWN_NON_CHAOS_KAKERA.includes(emojiName.toLowerCase()) && emojiName.toLowerCase().startsWith("kakera");
+        console.log(`[AutoReact] 🎯 Botão kakera "${emojiName}"${isChaos ? " (Chaos!)" : ""} detectado no canal ${channelId}! Clicando...`);
         try {
           await msg.clickButton(button.customId);
           console.log(`[AutoReact] ✅ Botão kakera "${emojiName}" clicado com sucesso!`);
