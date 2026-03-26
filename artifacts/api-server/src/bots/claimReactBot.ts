@@ -2,18 +2,19 @@ import { Client } from "discord.js-selfbot-v13";
 
 const MUDAE_ID = "432610292342587392";
 
-// Todos os tipos de kakera do Mudae
+// Todos os tipos de kakera do Mudae (ordem de valor crescente)
 export const ALL_KAKERA_TYPES = [
-  "kakera",
-  "kakeraY",
-  "kakeraO",
-  "kakeraR",
-  "kakeraW",
-  "kakeraP",
-  "kakeraB",
-  "kakeraT",
-  "kakeraG",
-  "kakeraL",
+  "kakeraP",  // Roxo — 100 (grátis, não consome poder)
+  "kakeraB",  // Azul — 101–150
+  "kakeraT",  // Turquesa — 171–220
+  "kakeraG",  // Verde — 251–300
+  "kakeraY",  // Amarelo — 401–500
+  "kakeraO",  // Laranja — 701–800
+  "kakeraR",  // Vermelho — 1401–1601
+  "kakeraW",  // Arco-íris — 3001–3100
+  "kakeraL",  // Luz — ~594 (se fragmenta em vários)
+  "kakera",   // Escuro — vira outro kakera aleatório
+  "kakeraC",  // Chaos — recompensa aleatória
 ] as const;
 
 export type KakeraType = typeof ALL_KAKERA_TYPES[number];

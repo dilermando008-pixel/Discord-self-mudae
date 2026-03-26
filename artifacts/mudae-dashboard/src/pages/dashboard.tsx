@@ -25,16 +25,17 @@ import { Button } from "@/components/ui/button";
 type BotName = "autoClaim" | "autoGiro" | "autoKL" | "autoReact";
 
 const ALL_KAKERA_TYPES = [
-  { id: "kakera",  label: "Azul",     color: "text-blue-400",   bg: "bg-blue-500/20 border-blue-500/40" },
-  { id: "kakeraY", label: "Amarelo",  color: "text-yellow-400", bg: "bg-yellow-500/20 border-yellow-500/40" },
-  { id: "kakeraO", label: "Laranja",  color: "text-orange-400", bg: "bg-orange-500/20 border-orange-500/40" },
-  { id: "kakeraR", label: "Vermelho", color: "text-red-400",    bg: "bg-red-500/20 border-red-500/40" },
-  { id: "kakeraW", label: "Branco",   color: "text-slate-200",  bg: "bg-slate-200/20 border-slate-200/40" },
-  { id: "kakeraP", label: "Roxo",     color: "text-purple-400", bg: "bg-purple-500/20 border-purple-500/40" },
-  { id: "kakeraB", label: "Az. Esc.", color: "text-indigo-400", bg: "bg-indigo-500/20 border-indigo-500/40" },
-  { id: "kakeraT", label: "Turquesa", color: "text-teal-400",   bg: "bg-teal-500/20 border-teal-500/40" },
-  { id: "kakeraG", label: "Dourado",  color: "text-amber-400",  bg: "bg-amber-500/20 border-amber-500/40" },
-  { id: "kakeraL", label: "Luz",      color: "text-pink-200",   bg: "bg-pink-200/20 border-pink-200/40" },
+  { id: "kakeraP", label: "Roxo",      color: "text-purple-400",  bg: "bg-purple-500/20 border-purple-500/40",  value: "100 (grátis)" },
+  { id: "kakeraB", label: "Azul",      color: "text-blue-400",    bg: "bg-blue-500/20 border-blue-500/40",      value: "101–150" },
+  { id: "kakeraT", label: "Turquesa",  color: "text-teal-400",    bg: "bg-teal-500/20 border-teal-500/40",      value: "171–220" },
+  { id: "kakeraG", label: "Verde",     color: "text-green-400",   bg: "bg-green-500/20 border-green-500/40",    value: "251–300" },
+  { id: "kakeraY", label: "Amarelo",   color: "text-yellow-400",  bg: "bg-yellow-500/20 border-yellow-500/40",  value: "401–500" },
+  { id: "kakeraO", label: "Laranja",   color: "text-orange-400",  bg: "bg-orange-500/20 border-orange-500/40",  value: "701–800" },
+  { id: "kakeraR", label: "Vermelho",  color: "text-red-400",     bg: "bg-red-500/20 border-red-500/40",        value: "1401–1601" },
+  { id: "kakeraW", label: "Arco-íris", color: "text-pink-400",    bg: "bg-pink-500/20 border-pink-500/40",      value: "3001–3100" },
+  { id: "kakeraL", label: "Luz",       color: "text-white",       bg: "bg-white/10 border-white/30",            value: "~594" },
+  { id: "kakera",  label: "Escuro",    color: "text-slate-400",   bg: "bg-slate-500/20 border-slate-500/40",    value: "Variável" },
+  { id: "kakeraC", label: "Chaos",     color: "text-fuchsia-400", bg: "bg-fuchsia-500/20 border-fuchsia-500/40",value: "Aleatório" },
 ];
 
 const BOTS: {
@@ -414,11 +415,12 @@ function BotCard({ bot, isActive, isLoading, settings, isSettingsLoading, queryC
                                   : [...prev, kt.id]
                               )}
                               className={cn(
-                                "px-2 py-1 rounded-md text-[11px] font-mono border transition-all duration-150",
+                                "px-2 py-1 rounded-md border transition-all duration-150 text-left",
                                 selected ? `${kt.bg} ${kt.color} font-bold` : "bg-background border-border/30 text-muted-foreground opacity-50"
                               )}
                             >
-                              {kt.label}
+                              <div className="text-[11px] font-mono">{kt.label}</div>
+                              <div className="text-[9px] opacity-70 font-normal">{kt.value}</div>
                             </button>
                           );
                         })}
