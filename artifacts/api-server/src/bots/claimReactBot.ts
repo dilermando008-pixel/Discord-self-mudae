@@ -111,16 +111,13 @@ function getCharacterName(embed: any): string {
   return embed?.author?.name ?? embed?.title ?? "";
 }
 
-// Padrões de mensagem do Mudae que indicam falta de poder de reação
+// Padrões de mensagem do Mudae que indicam cooldown de reação kakera
+// Formato real: "bandidottz3, Você não pode reagir a um kakera antes 2 min. ($ku)"
 const LOW_POWER_PATTERNS = [
-  "not enough power",
-  "pouvoir insuffisant",
-  "sem poder",
-  "you don't have enough",
-  "você não tem poder",
-  "vous n'avez pas",
-  "power: 0",
-  "0/10",
+  "não pode reagir a um kakera antes",  // PT — formato real do Mudae
+  "cannot react to a kakera before",    // EN
+  "vous ne pouvez pas réagir",          // FR
+  "($ku)",                              // Mudae sempre inclui ($ku) na mensagem de cooldown
 ];
 
 export class ClaimReactBot {
@@ -432,17 +429,24 @@ export class ClaimReactBot {
             }
           }
 
-          // ---- DETECÇÃO DE FALTA DE PODER ----
-          // Quando Mudae indica que o usuário não tem poder para reagir, envia $dk
-          if (this.config.autoDk && hasEmbeds) {
+          // ---- DETECÇÃO DE COOLDOWN ($ku) ----
+          // Mensagem real: "bandidottz3, Você não pode reagir a um kakera antes 2 min. ($ku)"
+          // O Mudae envia como texto simples (sem embed), então checamos msg.content
+          if (this.config.autoDk) {
             const content = (msg.content ?? "").toLowerCase();
-            const embedDesc = (msg.embeds?.[0]?.description ?? "").toLowerCase();
-            const embedFooter = (msg.embeds?.[0]?.footer?.text ?? "").toLowerCase();
-            const fullText = `${content} ${embedDesc} ${embedFooter}`;
-            const isLowPower = LOW_POWER_PATTERNS.some((p) => fullText.includes(p));
-            if (isLowPower) {
-              console.log(`[AutoReact] ⚡ Falta de poder detectada via mensagem! Enviando $dk...`);
-              await this.sendDkToAllChannels("sem poder");
+            const isOnCooldown = LOW_POWER_PATTERNS.some((p) => content.includes(p));
+            if (isOnCooldown) {
+              const cooldownNow = Date.now();
+              if (cooldownNow - this.lastDkSentAt >= 5 * 60 * 1000) {
+                this.lastDkSentAt = cooldownNow;
+                console.log(`[AutoReact] ⚡ Cooldown kakera detectado! Enviando $ku no canal ${channelId}...`);
+                try {
+                  await (msg.channel as any).send("$ku");
+                  console.log(`[AutoReact] ✅ $ku enviado no canal ${channelId}`);
+                } catch (e: any) {
+                  console.error(`[AutoReact] ❌ Erro ao enviar $ku: ${e?.message}`);
+                }
+              }
             }
           }
         }
