@@ -174,15 +174,25 @@ export class ClaimReactBot {
     const components: any[] = msg.components ?? [];
     if (components.length === 0) return false;
 
+    const channelId = msg.channel?.id ?? msg.channelId;
+
+    // Log todos os botões disponíveis para diagnóstico
+    for (const row of components) {
+      for (const btn of (row.components ?? [])) {
+        console.log(`[AutoReact] 🔎 Botão disponível: type="${btn.type}" emoji="${btn.emoji?.name}" customId="${btn.customId}" disabled=${btn.disabled}`);
+      }
+    }
+
     let clicked = false;
     for (const row of components) {
       for (const button of (row.components ?? [])) {
-        if (button.type !== "BUTTON" || button.disabled) continue;
+        // discord.js-selfbot-v13 pode retornar type como string "BUTTON" ou número 2
+        const isBtn = button.type === "BUTTON" || button.type === 2;
+        if (!isBtn || button.disabled) continue;
 
         const emojiName: string = button.emoji?.name ?? "";
         if (!isKakeraEmoji(emojiName, allowed)) continue;
 
-        const channelId = msg.channel?.id ?? msg.channelId;
         console.log(`[AutoReact] 🎯 Botão kakera "${emojiName}" detectado no canal ${channelId}! Clicando...`);
         try {
           await msg.clickButton(button.customId);
@@ -421,6 +431,29 @@ export class ClaimReactBot {
             }
           }
 
+        }
+
+        // ---- DETECÇÃO DE COOLDOWN → envia $dk ----
+        // Mensagem: "bandidottz3, Você não pode reagir a um kakera antes 2 min. ($ku)"
+        if (this.config.autoDk && this.config.enableAutoReact && isReactChannel) {
+          const content = (msg.content ?? "").toLowerCase();
+          const isCooldownMsg =
+            content.includes("não pode reagir a um kakera antes") ||
+            content.includes("cannot react to a kakera before") ||
+            content.includes("($ku)");
+          if (isCooldownMsg) {
+            const now = Date.now();
+            if (now - this.lastDkSentAt >= 5 * 60 * 1000) {
+              this.lastDkSentAt = now;
+              console.log(`[AutoReact] ⚡ Cooldown detectado! Enviando $dk no canal ${channelId}...`);
+              try {
+                await (msg.channel as any).send("$dk");
+                console.log(`[AutoReact] ✅ $dk enviado no canal ${channelId}`);
+              } catch (e: any) {
+                console.error(`[AutoReact] ❌ Erro ao enviar $dk: ${e?.message}`);
+              }
+            }
+          }
         }
 
         // ---- AUTO CLAIM: verifica wishlist e reivindica ----
