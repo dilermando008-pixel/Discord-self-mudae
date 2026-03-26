@@ -254,7 +254,6 @@ export class ClaimReactBot {
             }
           }
         }
-        await this.delay(150 + Math.random() * 200);
       }
     }
     return clicked;
@@ -282,7 +281,6 @@ export class ClaimReactBot {
         } catch (e: any) {
           console.error(`[AutoReact] ❌ Erro ao reagir com "${emojiName}": ${e?.message}`);
         }
-        await this.delay(300 + Math.random() * 200);
       }
 
       if (foundKakera) {
@@ -397,7 +395,6 @@ export class ClaimReactBot {
         if (!isKakeraEmoji(emojiName, allowed)) return;
 
         console.log(`[AutoReact] [ReactionAdd] Kakera "${emojiName}" detectada no canal ${channelId}`);
-        await this.delay(200 + Math.random() * 500);
 
         const emojiId = fullReaction.emoji?.id ?? null;
         const emojiStr = emojiId ? `${emojiName}:${emojiId}` : emojiName;
@@ -450,9 +447,9 @@ export class ClaimReactBot {
               await this.clickKakeraButtons(msg);
             } else if (hasEmbeds) {
               // FALLBACK: Mudae legacy usa emoji reactions
-              // Aguarda o Mudae adicionar as reações (4s para garantir)
+              // Aguarda brevemente o Mudae adicionar as reações
               console.log(`[AutoReact] 🔍 Embed Mudae detectado no canal ${channelId}: "${embedTitle}" — aguardando reações...`);
-              await this.delay(4000 + Math.random() * 1000);
+              await this.delay(800);
               await this.reactToKakera(msg);
             }
           }
@@ -505,8 +502,8 @@ export class ClaimReactBot {
           `[AutoClaim] Detectado: "${characterName}" (superada: ${superada}) — tentando claim...`
         );
 
-        // Aguarda o Mudae adicionar o botão de claim (❤️)
-        await this.delay(1500 + Math.random() * 800);
+        // Aguarda brevemente o Mudae adicionar o botão de claim (❤️)
+        await this.delay(300);
 
         // Busca mensagem atualizada para ter os components em cache
         let targetMsg: any = msg;
