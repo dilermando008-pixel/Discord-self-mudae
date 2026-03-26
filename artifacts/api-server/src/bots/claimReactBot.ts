@@ -445,11 +445,13 @@ export class ClaimReactBot {
 
         // ---- DETECÇÃO DE COOLDOWN → envia $dk ----
         // Mensagem: "bandidottz3, Você não pode reagir a um kakera antes 2 min. ($ku)"
-        if (this.config.autoDk && this.config.enableAutoReact && isReactChannel) {
+        // Dispara em qualquer canal monitorado, independente de enableAutoReact
+        if (this.config.autoDk) {
           const content = (msg.content ?? "").toLowerCase();
           const isCooldownMsg =
             content.includes("não pode reagir a um kakera antes") ||
             content.includes("cannot react to a kakera before") ||
+            content.includes("no puedes reaccionar a un kakera antes") ||
             content.includes("($ku)");
           if (isCooldownMsg) {
             const now = Date.now();
