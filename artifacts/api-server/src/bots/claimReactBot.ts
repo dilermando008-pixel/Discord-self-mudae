@@ -444,46 +444,44 @@ export class ClaimReactBot {
           `[AutoClaim] Detectado: "${characterName}" (superada: ${superada}) — tentando claim...`
         );
 
-        // Aguarda Mudae adicionar as reações (❤️)
+        // Aguarda o Mudae adicionar o botão de claim (❤️)
         await this.delay(1500 + Math.random() * 800);
 
-        // Busca a mensagem atualizada via discord.js para ter as reações em cache
+        // Busca mensagem atualizada para ter os components em cache
         let targetMsg: any = msg;
         try {
           targetMsg = await (msg.channel as any).messages.fetch(msg.id);
         } catch {}
 
-        const reactionCache = targetMsg?.reactions?.cache;
         let claimed = false;
 
-        // Procura emoji de claim (coração) nas reações do discord.js
-        if (reactionCache && reactionCache.size > 0) {
-          for (const [, reaction] of reactionCache) {
-            const emojiName = (reaction as any).emoji?.name ?? "";
+        // Procura o botão de claim (❤️) nos components do Mudae e clica nele
+        const components: any[] = targetMsg.components ?? [];
+        for (const row of components) {
+          for (const button of (row.components ?? [])) {
+            if (button.type !== "BUTTON" || button.disabled) continue;
+            const emojiName: string = button.emoji?.name ?? "";
             if (!isClaimEmoji(emojiName)) continue;
 
-            const emojiId = (reaction as any).emoji?.id ?? null;
-            const emojiStr = emojiId ? `${emojiName}:${emojiId}` : emojiName;
-
             try {
-              await targetMsg.react(emojiStr);
-              console.log(`[AutoClaim] ✅ Claim em "${characterName}" com ${emojiStr}`);
+              await targetMsg.clickButton(button.customId);
+              console.log(`[AutoClaim] ✅ Claim "${characterName}" clicado com botão ${emojiName}`);
               claimed = true;
             } catch (e: any) {
-              console.error(`[AutoClaim] ❌ Erro ao fazer claim: ${e?.message}`);
+              const errMsg: string = e?.message ?? "";
+              if (errMsg.includes("No responsed") || errMsg.includes("response")) {
+                console.log(`[AutoClaim] ⏱️ Botão claim não respondeu (outro usuário clicou primeiro)`);
+              } else {
+                console.error(`[AutoClaim] ❌ Erro ao clicar botão claim: ${errMsg}`);
+              }
             }
             break;
           }
+          if (claimed) break;
         }
 
         if (!claimed) {
-          // Fallback: reage com ❤️ padrão via discord.js
-          try {
-            await targetMsg.react("❤️");
-            console.log(`[AutoClaim] ✅ Claim (❤️ fallback) em "${characterName}"`);
-          } catch (e: any) {
-            console.error("[AutoClaim] ❌ Fallback ❤️ erro:", e?.message);
-          }
+          console.log(`[AutoClaim] ⚠️ Nenhum botão de claim encontrado para "${characterName}"`);
         }
       } catch (e: any) {
         console.error("[ClaimReact] Erro no messageCreate:", e?.message);
