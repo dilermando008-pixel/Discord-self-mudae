@@ -85,38 +85,49 @@ export class KLBot {
 
       const state = this.getState(mensagem.channel.id);
       const conteudo = mensagem.content;
+      const lower = conteudo.toLowerCase();
       const channel = mensagem.channel;
 
       // Muitos pins (PT / EN / ES / FR)
       const ePinsCheiOs =
-        conteudo.includes("você tem muitos pins") ||
-        conteudo.includes("you have too many pins") ||
-        conteudo.includes("tienes demasiados pins") ||
-        conteudo.includes("tu as trop d'épingles") ||
-        conteudo.includes("vous avez trop d'épingles");
+        lower.includes("você tem muitos pins") ||
+        lower.includes("you have too many pins") ||
+        lower.includes("tienes demasiados pins") ||
+        lower.includes("tu as trop d") ||
+        lower.includes("vous avez trop d") ||
+        lower.includes("too many pins") ||
+        lower.includes("muitos pins") ||
+        lower.includes("demasiados pins") ||
+        lower.includes("trop d'") && lower.includes("pingle");
 
       // Sem kakera (PT / EN / ES / FR)
       const eSemKakera =
-        conteudo.includes("você não tem kakera suficiente") ||
-        conteudo.includes("you don't have enough kakera") ||
-        conteudo.includes("no tienes suficiente kakera") ||
-        conteudo.includes("tu n'as pas assez de kakera");
+        lower.includes("você não tem kakera suficiente") ||
+        lower.includes("you don't have enough kakera") ||
+        lower.includes("no tienes suficiente kakera") ||
+        lower.includes("tu n'as pas assez de kakera") ||
+        lower.includes("not enough kakera") ||
+        lower.includes("kakera suficiente") ||
+        lower.includes("suficiente kakera") ||
+        lower.includes("assez de kakera");
 
       // Confirmação de gasto (PT / EN / ES / FR)
       const eConfirmacao =
-        conteudo.includes("Você deseja gastar") ||
-        conteudo.includes("Do you want to spend") ||
-        conteudo.includes("¿Quieres gastar") ||
-        conteudo.includes("¿Deseas gastar") ||
-        conteudo.includes("Veux-tu dépenser") ||
-        conteudo.includes("Voulez-vous dépenser");
+        lower.includes("você deseja gastar") ||
+        lower.includes("do you want to spend") ||
+        lower.includes("quieres gastar") ||
+        lower.includes("deseas gastar") ||
+        lower.includes("veux-tu dépenser") ||
+        lower.includes("voulez-vous dépenser");
 
       // Comando sendo processado (PT / EN / ES / FR)
       const eProcessando =
-        conteudo.includes("A kakera command is being processed") ||
-        conteudo.includes("Um comando kakera está sendo processado") ||
-        conteudo.includes("Un comando kakera está siendo procesado") ||
-        conteudo.includes("Une commande kakera est en cours");
+        lower.includes("a kakera command is being processed") ||
+        lower.includes("um comando kakera está sendo processado") ||
+        lower.includes("un comando kakera está siendo procesado") ||
+        lower.includes("une commande kakera est en cours") ||
+        lower.includes("kakera command is being processed") ||
+        lower.includes("comando kakera está");
 
       if (ePinsCheiOs) {
         try {
