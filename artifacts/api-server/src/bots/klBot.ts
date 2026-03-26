@@ -88,17 +88,22 @@ export class KLBot {
       const lower = conteudo.toLowerCase();
       const channel = mensagem.channel;
 
-      // Muitos pins (PT / EN / ES / FR)
+      // Muitos pins / insignias (PT / EN / ES / FR)
       const ePinsCheiOs =
         lower.includes("você tem muitos pins") ||
         lower.includes("you have too many pins") ||
         lower.includes("tienes demasiados pins") ||
+        lower.includes("tienes muchas insignias") ||
+        lower.includes("muchas insignias") ||
         lower.includes("tu as trop d") ||
         lower.includes("vous avez trop d") ||
         lower.includes("too many pins") ||
         lower.includes("muitos pins") ||
         lower.includes("demasiados pins") ||
-        lower.includes("trop d'") && lower.includes("pingle");
+        lower.includes("libera tus duplicados") ||
+        lower.includes("libere seus duplicados") ||
+        lower.includes("free your duplicates") ||
+        (lower.includes("trop d'") && lower.includes("pingle"));
 
       // Sem kakera (PT / EN / ES / FR)
       const eSemKakera =
