@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   Pickaxe, RotateCw, Zap, Heart, Settings2, Server, Cpu,
   Save, Loader2, Plus, Trash2, ChevronDown, ChevronUp,
-  Clock, List, Sparkles, ShieldCheck, User, LogOut, Hash, Terminal, KeyRound,
+  Clock, List, Sparkles, ShieldCheck, User, LogOut, Hash, Terminal, KeyRound, Gem,
 } from "lucide-react";
 import {
   useGetBotStatus, getGetBotStatusQueryKey,
@@ -22,7 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
-type BotName = "autoClaim" | "autoGiro" | "autoKL" | "autoReact";
+type BotName = "autoClaim" | "autoGiro" | "autoKL" | "autoReact" | "autoSphere";
 
 const ALL_KAKERA_TYPES = [
   { id: "kakeraP", label: "Roxo",      color: "text-purple-400",  bg: "bg-purple-500/20 border-purple-500/40",  value: "100 (grátis)" },
@@ -50,6 +50,7 @@ const BOTS: {
   { id: "autoGiro", label: "Auto Giro", icon: RotateCw, color: "text-purple-400", glow: "shadow-[0_0_18px_rgba(192,132,252,0.4)]", description: "Envia o comando de giro no intervalo configurado" },
   { id: "autoKL", label: "Auto KL", icon: Zap, color: "text-yellow-400", glow: "shadow-[0_0_18px_rgba(250,204,21,0.4)]", description: "Envia $y e $kl automaticamente nos canais" },
   { id: "autoReact", label: "Kakera Chaos", icon: Heart, color: "text-pink-400", glow: "shadow-[0_0_18px_rgba(244,114,182,0.4)]", description: "Auto Kakera Chaos + $dk diário automático" },
+  { id: "autoSphere", label: "Auto Sphere", icon: Gem, color: "text-emerald-400", glow: "shadow-[0_0_18px_rgba(52,211,153,0.4)]", description: "Clica em qualquer Ourosfera automaticamente" },
 ];
 
 export default function Dashboard() {
@@ -88,7 +89,7 @@ export default function Dashboard() {
             <Cpu className="w-5 h-5 text-accent" />
             <div>
               <p className="text-[0.6rem] uppercase tracking-widest text-muted-foreground">Ativos</p>
-              <p className="font-mono text-base leading-none font-bold">{isStatusLoading ? "..." : `${statusData?.activeCount ?? 0} / 4`}</p>
+              <p className="font-mono text-base leading-none font-bold">{isStatusLoading ? "..." : `${statusData?.activeCount ?? 0} / 5`}</p>
             </div>
           </Card>
           <Button variant="outline" size="sm" onClick={logout} className="gap-2">
@@ -165,7 +166,7 @@ function BotCard({ bot, isActive, isLoading, settings, isSettingsLoading, queryC
   const [localKlDelayReenvio, setLocalKlDelayReenvio] = useState("1500");
   const [localWl, setLocalWl] = useState("");
   const [localDk, setLocalDk] = useState(true);
-  const [localChannels, setLocalChannels] = useState({ autoClaim: "", autoGiro: "", autoKL: "", autoReact: "" });
+  const [localChannels, setLocalChannels] = useState({ autoClaim: "", autoGiro: "", autoKL: "", autoReact: "", autoSphere: "" });
   const [localKakeraTypes, setLocalKakeraTypes] = useState<string[]>(ALL_KAKERA_TYPES.map(k => k.id));
 
   useEffect(() => {
@@ -178,7 +179,7 @@ function BotCard({ bot, isActive, isLoading, settings, isSettingsLoading, queryC
       setLocalKlDelayReenvio(String(settings.klDelayReenvio ?? 1500));
       setLocalWl(settings.wishlist ?? "");
       setLocalDk(settings.autoDk ?? true);
-      if (settings.channels) setLocalChannels({ ...settings.channels });
+      if (settings.channels) setLocalChannels({ autoClaim: "", autoGiro: "", autoKL: "", autoReact: "", autoSphere: "", ...settings.channels });
       if (settings.kakeraTypes) {
         setLocalKakeraTypes(settings.kakeraTypes.split(",").map((k: string) => k.trim()).filter(Boolean));
       }

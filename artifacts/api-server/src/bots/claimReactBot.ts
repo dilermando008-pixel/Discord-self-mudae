@@ -26,10 +26,12 @@ export interface ClaimReactConfig {
   token: string;
   claimChannelIds: string[];
   reactChannelIds: string[];
+  sphereChannelIds: string[];
   wishlist: string;
   kakeraTypes: string[]; // quais kakeras pegar
   enableAutoClaim: boolean;
   enableAutoReact: boolean;
+  enableAutoSphere: boolean;
   autoDk: boolean; // envia $dk diariamente e ao detectar falta de poder
 }
 
@@ -129,6 +131,15 @@ function isClaimEmoji(emojiName: string | null | undefined): boolean {
   if (CLAIM_EMOJI_NAMES.includes(emojiName)) return true;
   const lower = emojiName.toLowerCase();
   return lower.includes("heart") || lower.includes("coracao");
+}
+
+// Detecta emojis de ourosfera — qualquer variante
+// Mudae usa nomes como: ouroSfera, ouroSferaB, ouroSferaT, ouroSferaG, ouroSferaY,
+// ouroSferaO, ouroSferaR, ouroSferaW, ouroSferaL, ouroSferaC, etc.
+function isSphereEmoji(emojiName: string | null | undefined): boolean {
+  if (!emojiName) return false;
+  const lower = emojiName.toLowerCase();
+  return lower.includes("esfera") || lower.startsWith("ouro") || lower.includes("sphere");
 }
 
 function isSuperada(embed: any): boolean {
@@ -419,8 +430,9 @@ export class ClaimReactBot {
         const channelId = msg.channel.id;
         const isReactChannel = this.config.reactChannelIds.includes(channelId);
         const isClaimChannel = this.config.claimChannelIds.includes(channelId);
+        const isSphereChannel = this.config.sphereChannelIds.includes(channelId);
 
-        if (!isReactChannel && !isClaimChannel) return;
+        if (!isReactChannel && !isClaimChannel && !isSphereChannel) return;
 
         // ---- AUTO REACT: coleta kakeras via botão ou reação ----
         if (this.config.enableAutoReact && isReactChannel) {
@@ -453,6 +465,34 @@ export class ClaimReactBot {
             }
           }
 
+        }
+
+        // ---- AUTO SPHERE: clica em qualquer ourosfera que aparecer ----
+        if (this.config.enableAutoSphere && isSphereChannel) {
+          const hasComponents = (msg.components?.length ?? 0) > 0;
+          if (hasComponents) {
+            const components: any[] = msg.components ?? [];
+            for (const row of components) {
+              for (const button of (row.components ?? [])) {
+                const isBtn = button.type === "BUTTON" || button.type === 2;
+                if (!isBtn || button.disabled) continue;
+                const emojiName: string = button.emoji?.name ?? "";
+                if (!isSphereEmoji(emojiName)) continue;
+                console.log(`[AutoSphere] 🌟 Ourosfera "${emojiName}" detectada no canal ${channelId}! Clicando...`);
+                try {
+                  await msg.clickButton(button.customId);
+                  console.log(`[AutoSphere] ✅ Ourosfera "${emojiName}" clicada!`);
+                } catch (e: any) {
+                  const errMsg: string = e?.message ?? "";
+                  if (errMsg.includes("No responsed") || errMsg.includes("response")) {
+                    console.log(`[AutoSphere] ⏱️ Ourosfera "${emojiName}" não respondeu (outro clicou primeiro)`);
+                  } else {
+                    console.error(`[AutoSphere] ❌ Erro ao clicar ourosfera "${emojiName}": ${errMsg}`);
+                  }
+                }
+              }
+            }
+          }
         }
 
         // ---- DETECÇÃO DE COOLDOWN → envia $dk ----

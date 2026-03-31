@@ -35,6 +35,7 @@ export const userBotSettingsTable = pgTable("user_bot_settings", {
   channelAutoGiro: text("channel_auto_giro").notNull().default(""),
   channelAutoKL: text("channel_auto_kl").notNull().default(""),
   channelAutoReact: text("channel_auto_react").notNull().default(""),
+  channelAutoSphere: text("channel_auto_sphere").notNull().default(""),
 });
 
 export type UserBotSettings = typeof userBotSettingsTable.$inferSelect;
@@ -45,6 +46,7 @@ export const userBotStatusTable = pgTable("user_bot_status", {
   autoGiro: boolean("auto_giro").notNull().default(false),
   autoKL: boolean("auto_kl").notNull().default(false),
   autoReact: boolean("auto_react").notNull().default(false),
+  autoSphere: boolean("auto_sphere").notNull().default(false),
 });
 
 export type UserBotStatus = typeof userBotStatusTable.$inferSelect;

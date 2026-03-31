@@ -9,14 +9,15 @@ import { eq } from "drizzle-orm";
 const router = Router();
 const startTime = Date.now();
 
-type BotName = "autoClaim" | "autoGiro" | "autoKL" | "autoReact";
-const validBots: BotName[] = ["autoClaim", "autoGiro", "autoKL", "autoReact"];
+type BotName = "autoClaim" | "autoGiro" | "autoKL" | "autoReact" | "autoSphere";
+const validBots: BotName[] = ["autoClaim", "autoGiro", "autoKL", "autoReact", "autoSphere"];
 
 interface BotChannels {
   autoClaim: string;
   autoGiro: string;
   autoKL: string;
   autoReact: string;
+  autoSphere: string;
 }
 
 interface BotSettings {
@@ -80,7 +81,7 @@ async function getDbSettings(username: string): Promise<BotSettings> {
       giroInterval: 40000, giroCommand: "$wa", klInterval: 65000, klNumber: 12000,
       klDelayArlp: 1500, klDelayReenvio: 1500, wishlist: "", autoDk: true,
       kakeraTypes: "kakera,kakeraY,kakeraO,kakeraR,kakeraW,kakeraP,kakeraB,kakeraT,kakeraG,kakeraL",
-      channels: { autoClaim: "", autoGiro: "", autoKL: "", autoReact: "" },
+      channels: { autoClaim: "", autoGiro: "", autoKL: "", autoReact: "", autoSphere: "" },
     };
   }
   return {
@@ -98,6 +99,7 @@ async function getDbSettings(username: string): Promise<BotSettings> {
       autoGiro: s.channelAutoGiro,
       autoKL: s.channelAutoKL,
       autoReact: s.channelAutoReact,
+      autoSphere: s.channelAutoSphere,
     },
   };
 }
@@ -105,8 +107,8 @@ async function getDbSettings(username: string): Promise<BotSettings> {
 async function getDbStatus(username: string): Promise<Record<BotName, boolean>> {
   const rows = await db.select().from(userBotStatusTable).where(eq(userBotStatusTable.username, username));
   const s = rows[0];
-  if (!s) return { autoClaim: false, autoGiro: false, autoKL: false, autoReact: false };
-  return { autoClaim: s.autoClaim, autoGiro: s.autoGiro, autoKL: s.autoKL, autoReact: s.autoReact };
+  if (!s) return { autoClaim: false, autoGiro: false, autoKL: false, autoReact: false, autoSphere: false };
+  return { autoClaim: s.autoClaim, autoGiro: s.autoGiro, autoKL: s.autoKL, autoReact: s.autoReact, autoSphere: s.autoSphere };
 }
 
 async function saveDbStatus(username: string, status: Record<BotName, boolean>) {
@@ -115,6 +117,7 @@ async function saveDbStatus(username: string, status: Record<BotName, boolean>) 
     autoGiro: status.autoGiro,
     autoKL: status.autoKL,
     autoReact: status.autoReact,
+    autoSphere: status.autoSphere,
   }).where(eq(userBotStatusTable.username, username));
 }
 
@@ -143,8 +146,9 @@ async function syncClaimReactBot(username: string) {
 
   const enableAutoClaim = status.autoClaim;
   const enableAutoReact = status.autoReact;
+  const enableAutoSphere = status.autoSphere;
 
-  if (!enableAutoClaim && !enableAutoReact) {
+  if (!enableAutoClaim && !enableAutoReact && !enableAutoSphere) {
     await stopClaimReactBot(username);
     return;
   }
@@ -155,8 +159,8 @@ async function syncClaimReactBot(username: string) {
   }
 
   const claimChannels = getChannels(settings.channels.autoClaim);
-  // Auto kakera usa os mesmos canais do auto giro
   const reactChannels = getChannels(settings.channels.autoGiro);
+  const sphereChannels = getChannels(settings.channels.autoSphere);
 
   if (enableAutoClaim && !claimChannels.length) {
     console.warn(`[AutoClaim] Nenhum canal configurado para ${username}`);
@@ -164,8 +168,11 @@ async function syncClaimReactBot(username: string) {
   if (enableAutoReact && !reactChannels.length) {
     console.warn(`[AutoReact] Nenhum canal configurado para ${username} (usa canais do AutoGiro)`);
   }
+  if (enableAutoSphere && !sphereChannels.length) {
+    console.warn(`[AutoSphere] Nenhum canal configurado para ${username}`);
+  }
 
-  const combinedChannels = [...new Set([...claimChannels, ...reactChannels])];
+  const combinedChannels = [...new Set([...claimChannels, ...reactChannels, ...sphereChannels])];
   if (!combinedChannels.length) return;
 
   const kakeraTypes = (settings.kakeraTypes || "")
@@ -177,14 +184,16 @@ async function syncClaimReactBot(username: string) {
     token,
     claimChannelIds: claimChannels,
     reactChannelIds: reactChannels,
+    sphereChannelIds: sphereChannels,
     wishlist: settings.wishlist,
     kakeraTypes,
     enableAutoClaim,
     enableAutoReact,
+    enableAutoSphere,
     autoDk: settings.autoDk,
   });
 
-  console.log(`[ClaimReact] Iniciado para ${username} — AutoClaim: ${enableAutoClaim} | AutoReact: ${enableAutoReact}`);
+  console.log(`[ClaimReact] Iniciado para ${username} — AutoClaim: ${enableAutoClaim} | AutoReact: ${enableAutoReact} | AutoSphere: ${enableAutoSphere}`);
 }
 
 async function startBot(username: string, botName: BotName) {
@@ -218,7 +227,7 @@ async function startBot(username: string, botName: BotName) {
 
   // autoClaim e autoReact são gerenciados juntos pelo ClaimReactBot
   // O $dk automático agora é gerenciado internamente pelo ClaimReactBot (autoDk config)
-  if (botName === "autoClaim" || botName === "autoReact") {
+  if (botName === "autoClaim" || botName === "autoReact" || botName === "autoSphere") {
     await syncClaimReactBot(username);
   }
 }
@@ -226,7 +235,7 @@ async function startBot(username: string, botName: BotName) {
 async function stopBot(username: string, botName: BotName) {
   stopBotInterval(username, botName);
   if (botName === "autoKL") await stopKLBot(username);
-  if (botName === "autoClaim" || botName === "autoReact") {
+  if (botName === "autoClaim" || botName === "autoReact" || botName === "autoSphere") {
     await syncClaimReactBot(username);
   }
 }
@@ -318,6 +327,7 @@ router.put("/bots/settings", async (req, res) => {
     update.channelAutoGiro = ch.autoGiro;
     update.channelAutoKL = ch.autoKL;
     update.channelAutoReact = ch.autoReact;
+    update.channelAutoSphere = ch.autoSphere;
   }
 
   if (Object.keys(update).length) {
@@ -326,13 +336,14 @@ router.put("/bots/settings", async (req, res) => {
 
   // Atualiza o ClaimReactBot se estiver ativo com os novos settings
   const status = await getDbStatus(user.username);
-  if (status.autoClaim || status.autoReact) {
+  if (status.autoClaim || status.autoReact || status.autoSphere) {
     const newSettings = await getDbSettings(user.username);
     await updateClaimReactBotConfig(user.username, {
       wishlist: newSettings.wishlist,
       kakeraTypes: newSettings.kakeraTypes.split(",").map((k) => k.trim()).filter(Boolean),
       claimChannelIds: getChannels(newSettings.channels.autoClaim),
-      reactChannelIds: getChannels(newSettings.channels.autoGiro), // kakera usa canais do autoGiro
+      reactChannelIds: getChannels(newSettings.channels.autoGiro),
+      sphereChannelIds: getChannels(newSettings.channels.autoSphere),
       autoDk: newSettings.autoDk,
     });
   }
