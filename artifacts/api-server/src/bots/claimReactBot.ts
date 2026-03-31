@@ -364,6 +364,7 @@ export class ClaimReactBot {
       console.log(`[ClaimReact] Logado como ${this.client.user?.tag}`);
       console.log(`[ClaimReact] AutoClaim: ${this.config.enableAutoClaim} | canais: [${this.config.claimChannelIds.join(", ") || "nenhum"}]`);
       console.log(`[ClaimReact] AutoReact: ${this.config.enableAutoReact} | canais: [${this.config.reactChannelIds.join(", ") || "nenhum"}]`);
+      console.log(`[ClaimReact] AutoSphere: ${this.config.enableAutoSphere} | canais esfera: [${this.config.sphereChannelIds.join(", ") || "nenhum (usa canais react)"}]`);
       console.log(`[ClaimReact] KakeraTypes: [${this.getAllowedKakera().join(", ")}]`);
 
       // Subscreve aos canais Mudae no gateway para receber MESSAGE_REACTION_ADD
@@ -468,7 +469,9 @@ export class ClaimReactBot {
         }
 
         // ---- AUTO SPHERE: clica em qualquer ourosfera que aparecer ----
-        if (this.config.enableAutoSphere && isSphereChannel) {
+        // Esferas aparecem em mensagens de roll (canais react) OU canais dedicados de esfera
+        const isSphereEligible = isSphereChannel || (this.config.enableAutoSphere && isReactChannel);
+        if (this.config.enableAutoSphere && isSphereEligible) {
           const hasComponents = (msg.components?.length ?? 0) > 0;
           if (hasComponents) {
             const components: any[] = msg.components ?? [];
@@ -477,6 +480,11 @@ export class ClaimReactBot {
                 const isBtn = button.type === "BUTTON" || button.type === 2;
                 if (!isBtn || button.disabled) continue;
                 const emojiName: string = button.emoji?.name ?? "";
+                const emojiId: string = button.emoji?.id ?? "";
+                // Log de diagnóstico: qualquer botão em canal sphere para identificar nomes
+                if (isSphereChannel) {
+                  console.log(`[AutoSphere] 🔍 Botão: emoji="${emojiName}" id="${emojiId}" customId="${button.customId}"`);
+                }
                 if (!isSphereEmoji(emojiName)) continue;
                 console.log(`[AutoSphere] 🌟 Ourosfera "${emojiName}" detectada no canal ${channelId}! Clicando...`);
                 try {
@@ -603,6 +611,54 @@ export class ClaimReactBot {
         }
       } catch (e: any) {
         console.error("[ClaimReact] Erro no messageCreate:", e?.message);
+      }
+    });
+
+    // ============================================================
+    // AUTO SPHERE VIA EDIÇÃO: Mudae pode adicionar o botão de esfera
+    // editando a mensagem de roll existente (messageUpdate)
+    // ============================================================
+    this.client.on("messageUpdate", async (_oldMsg, newMsg) => {
+      try {
+        if (!this.config.enableAutoSphere) return;
+        const msg: any = newMsg.partial ? await newMsg.fetch().catch(() => null) : newMsg;
+        if (!msg) return;
+        if (msg.author?.id !== MUDAE_ID) return;
+
+        const channelId: string = msg.channel?.id ?? msg.channelId ?? "";
+        const isReactChannel = this.config.reactChannelIds.includes(channelId);
+        const isSphereChannel = this.config.sphereChannelIds.includes(channelId);
+        if (!isReactChannel && !isSphereChannel) return;
+
+        const components: any[] = msg.components ?? [];
+        for (const row of components) {
+          for (const button of (row.components ?? [])) {
+            const isBtn = button.type === "BUTTON" || button.type === 2;
+            if (!isBtn || button.disabled) continue;
+            const emojiName: string = button.emoji?.name ?? "";
+            if (!isSphereEmoji(emojiName)) continue;
+
+            // Evita clicar na mesma mensagem duas vezes
+            const sphereKey = `sphere_${msg.id}_${button.customId}`;
+            if (this.processedMessages.has(sphereKey)) continue;
+            this.processedMessages.add(sphereKey);
+
+            console.log(`[AutoSphere] 🌟 Ourosfera "${emojiName}" via edição no canal ${channelId}! Clicando...`);
+            try {
+              await msg.clickButton(button.customId);
+              console.log(`[AutoSphere] ✅ Ourosfera "${emojiName}" clicada (via edição)!`);
+            } catch (e: any) {
+              const errMsg: string = e?.message ?? "";
+              if (errMsg.includes("No responsed") || errMsg.includes("response")) {
+                console.log(`[AutoSphere] ⏱️ Ourosfera "${emojiName}" — outro clicou primeiro`);
+              } else {
+                console.error(`[AutoSphere] ❌ Erro ao clicar ourosfera "${emojiName}": ${errMsg}`);
+              }
+            }
+          }
+        }
+      } catch (e: any) {
+        console.error("[AutoSphere] Erro em messageUpdate:", e?.message);
       }
     });
 
