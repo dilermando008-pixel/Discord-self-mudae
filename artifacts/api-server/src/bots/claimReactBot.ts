@@ -139,7 +139,27 @@ function isClaimEmoji(emojiName: string | null | undefined): boolean {
 function isSphereEmoji(emojiName: string | null | undefined): boolean {
   if (!emojiName) return false;
   const lower = emojiName.toLowerCase();
-  return lower.includes("esfera") || lower.startsWith("ouro") || lower.includes("sphere");
+  return (
+    lower.includes("esfera") ||
+    lower.startsWith("ouro") ||
+    lower.includes("sphere") ||
+    lower.includes("orb") ||
+    lower.includes("gem") ||
+    lower.includes("bola")
+  );
+}
+
+// Kakera buttons: customId contém "k" entre dígitos (ex: 123k456.7k0)
+// Claim buttons: customId contém "p" entre dígitos (ex: 123p456.7p0)
+// Sphere buttons: customId provavelmente contém "o" (ourosfera) ou letra diferente
+function isSphereButton(customId: string, emojiName: string): boolean {
+  if (isSphereEmoji(emojiName)) return true;
+  // Se o emoji não é kakera nem claim, pode ser esfera
+  const isKakera = /^\d+k\d/.test(customId);
+  const isClaim = /^\d+p\d/.test(customId);
+  // Se parece um customId do Mudae mas não é kakera nem claim = provavelmente esfera
+  if (!isKakera && !isClaim && /^\d{15,}/.test(customId)) return true;
+  return false;
 }
 
 function isSuperada(embed: any): boolean {
@@ -481,19 +501,18 @@ export class ClaimReactBot {
                 if (!isBtn || button.disabled) continue;
                 const emojiName: string = button.emoji?.name ?? "";
                 const emojiId: string = button.emoji?.id ?? "";
-                // Log de diagnóstico: qualquer botão em canal sphere para identificar nomes
-                if (isSphereChannel) {
-                  console.log(`[AutoSphere] 🔍 Botão: emoji="${emojiName}" id="${emojiId}" customId="${button.customId}"`);
-                }
-                if (!isSphereEmoji(emojiName)) continue;
+                const customId: string = button.customId ?? "";
+                // Log de diagnóstico: todos os botões em canais monitorados com autoSphere ativo
+                console.log(`[AutoSphere] 🔍 Botão Mudae: emoji="${emojiName}" emojiId="${emojiId}" customId="${customId}"`);
+                if (!isSphereButton(customId, emojiName)) continue;
                 console.log(`[AutoSphere] 🌟 Ourosfera "${emojiName}" detectada no canal ${channelId}! Clicando...`);
                 try {
-                  await msg.clickButton(button.customId);
+                  await msg.clickButton(customId);
                   console.log(`[AutoSphere] ✅ Ourosfera "${emojiName}" clicada!`);
                 } catch (e: any) {
                   const errMsg: string = e?.message ?? "";
                   if (errMsg.includes("No responsed") || errMsg.includes("response")) {
-                    console.log(`[AutoSphere] ⏱️ Ourosfera "${emojiName}" não respondeu (outro clicou primeiro)`);
+                    console.log(`[AutoSphere] ⏱️ Ourosfera "${emojiName}" — outro clicou primeiro`);
                   } else {
                     console.error(`[AutoSphere] ❌ Erro ao clicar ourosfera "${emojiName}": ${errMsg}`);
                   }
@@ -636,10 +655,11 @@ export class ClaimReactBot {
             const isBtn = button.type === "BUTTON" || button.type === 2;
             if (!isBtn || button.disabled) continue;
             const emojiName: string = button.emoji?.name ?? "";
-            if (!isSphereEmoji(emojiName)) continue;
+            const customId: string = button.customId ?? "";
+            if (!isSphereButton(customId, emojiName)) continue;
 
             // Evita clicar na mesma mensagem duas vezes
-            const sphereKey = `sphere_${msg.id}_${button.customId}`;
+            const sphereKey = `sphere_${msg.id}_${customId}`;
             if (this.processedMessages.has(sphereKey)) continue;
             this.processedMessages.add(sphereKey);
 
