@@ -206,11 +206,17 @@ async function runSoulCheck(client: Client, config: SoulBotConfig) {
   const unwishCmd = getUnwishCommand(config.giroCommand);
   const wishCmd = getWishCommand(config.giroCommand);
 
-  // Remove todos de uma vez: $wr char1 char2 char3 ...
-  const batchRemove = `${unwishCmd} ${overThreshold.map((c) => c.name).join(" ")}`;
+  // Remove todos de uma vez: $wr char1 $char2 $char3 ... (Mudae usa $ como separador)
+  const namesSeparated = overThreshold.map((c, i) => (i === 0 ? c.name : `$${c.name}`)).join(" ");
+  const batchRemove = `${unwishCmd} ${namesSeparated}`;
   await delay(1000);
   await sendDiscordMessage(config.token, config.wishChannelId, batchRemove);
   console.log(`[AutoSoul] 💔 Removidos (lote): ${overThreshold.map((c) => `"${c.name}"`).join(", ")}`);
+
+  // Aguarda 1s e confirma com Y
+  await delay(1000);
+  await sendDiscordMessage(config.token, config.wishChannelId, "Y");
+  console.log(`[AutoSoul] ✅ Confirmação "Y" enviada`);
 
   await delay(2000);
 
