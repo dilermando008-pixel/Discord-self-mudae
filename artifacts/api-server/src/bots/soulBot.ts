@@ -76,20 +76,41 @@ function parseSoulkeysNumber(raw: string): number {
 
 function parseWlyResponse(rawText: string): ParsedChar[] {
   const results: ParsedChar[] = [];
-  const lines = rawText.split("\n");
 
-  for (const line of lines) {
-    const skMatch = line.match(/\(Soulkeys:\s*([\d.]+)\)/);
+  // Mudae pode separar por newline OU por " | " em uma única linha
+  const entries = rawText.split(/\n|\s\|\s/);
+
+  for (const entry of entries) {
+    const line = entry.trim();
+    if (!line) continue;
+
+    // Soulkeys pode estar em negrito: (Soulkeys: **44.763**) ou (Soulkeys: 44.763)
+    const skMatch = line.match(/\(soulkeys:\s*\*{0,2}([\d.,]+)\*{0,2}\)/i);
     if (!skMatch) continue;
 
-    const soulkeys = parseSoulkeysNumber(skMatch[1]);
+    // Remove separadores de milhar (PT-BR usa "." e EN usa ",")
+    const rawNum = skMatch[1].replace(/[.,]/g, "");
+    const soulkeys = parseInt(rawNum, 10);
     if (isNaN(soulkeys)) continue;
 
-    // Nome é tudo antes do primeiro emoji ✅ ⭐ 🔐
-    const nameMatch = line.match(/^([^✅⭐🔐\u2605\u2714\uD83D]+?)\s*[✅⭐🔐]/);
-    const name = nameMatch ? nameMatch[1].trim() : null;
+    // Nome pode estar em negrito: **Nome** ou sem negrito
+    // Pega tudo antes do primeiro emoji ✅/⭐ ou do "(Soulkeys"
+    const nameMatch = line.match(/^\*{0,2}(.+?)\*{0,2}\s+(?:[\u2700-\u27BF\u2600-\u26FF]|[\uD800-\uDBFF][\uDC00-\uDFFF])/);
+    let name: string | null = null;
+    if (nameMatch) {
+      name = nameMatch[1].trim();
+    } else {
+      // Fallback: tudo antes de " ✅" ou de "(Soulkeys"
+      const fallback = line.match(/^\*{0,2}(.+?)\*{0,2}\s*(?:\(soulkeys|\+100%|✅)/i);
+      if (fallback) name = fallback[1].trim();
+    }
     if (!name) continue;
 
+    // Remove asteriscos residuais
+    name = name.replace(/\*+/g, "").trim();
+    if (!name) continue;
+
+    console.log(`[AutoSoul][parse] "${name}" → ${soulkeys.toLocaleString()} soulkeys`);
     results.push({ name, soulkeys });
   }
 
@@ -120,19 +141,24 @@ async function collectMudaeResponse(client: Client, channelId: string): Promise<
 
     const handler = (message: any) => {
       if (message.channel.id !== channelId) return;
-      if (!message.author.bot) return;
 
+      const authorTag = `${message.author?.username ?? "?"}#${message.author?.discriminator ?? "?"} (bot=${message.author?.bot})`;
       const content = message.content ?? "";
-      const embedTexts = message.embeds
+      const embedTexts = (message.embeds ?? [])
         .map((e: any) =>
-          [e.title, e.description, ...(e.fields ?? []).map((f: any) => f.value)]
+          [e.title, e.description, ...(e.fields ?? []).map((f: any) => `${f.name}\n${f.value}`)]
             .filter(Boolean)
             .join("\n")
         )
         .join("\n");
 
       const full = [content, embedTexts].filter(Boolean).join("\n");
-      if (full.includes("Soulkeys")) {
+      console.log(`[AutoSoul][debug] Mensagem no canal ${channelId} de ${authorTag}: ${full.slice(0, 120).replace(/\n/g, " | ")}`);
+
+      // Aceita mensagens de bots ou do próprio usuário que reporta soulkeys
+      const lower = full.toLowerCase();
+      if (lower.includes("soulkey")) {
+        console.log(`[AutoSoul][debug] ✅ Contém "soulkey" — capturado`);
         collected.push(full);
       }
     };
@@ -141,7 +167,9 @@ async function collectMudaeResponse(client: Client, channelId: string): Promise<
 
     setTimeout(() => {
       client.off("messageCreate", handler);
-      resolve(collected.join("\n"));
+      const result = collected.join("\n");
+      console.log(`[AutoSoul][debug] Coleta encerrada. Total capturado: ${result.length} chars, ${collected.length} mensagem(ns)`);
+      resolve(result);
     }, MUDAE_RESPONSE_WAIT_MS);
   });
 }
@@ -157,12 +185,15 @@ async function runSoulCheck(client: Client, config: SoulBotConfig) {
   const rawResponse = await responsePromise;
 
   if (!rawResponse) {
-    console.log(`[AutoSoul] Nenhuma resposta de soulkeys recebida para ${config.username}`);
+    console.log(`[AutoSoul] ⚠️ Nenhuma resposta de soulkeys recebida para ${config.username} (verifique o canal configurado)`);
     return;
   }
 
+  console.log(`[AutoSoul][debug] Raw response (primeiros 300 chars): ${rawResponse.slice(0, 300).replace(/\n/g, " | ")}`);
+
   const threshold = config.soulKeysThreshold ?? 5000;
   const chars = parseWlyResponse(rawResponse);
+  console.log(`[AutoSoul][debug] Personagens parseados: ${chars.length} — threshold: ${threshold.toLocaleString()}`);
   const overThreshold = chars.filter((c) => c.soulkeys >= threshold);
 
   if (overThreshold.length === 0) {
