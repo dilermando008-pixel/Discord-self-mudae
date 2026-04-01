@@ -196,10 +196,25 @@ async function syncClaimReactBot(username: string) {
     .filter(Boolean);
 
   // Passa callback de comandos admin apenas para a conta com isAdmin=true
-  let onAdminCommand: ((cmd: "start" | "stop", targetUsername?: string) => Promise<{ text: string; activeBotNames: string[] }>) | undefined;
+  let onAdminCommand: ((cmd: "start" | "stop", targetUsername?: string) => Promise<{ text: string; activeBotNames: string[]; targetAvatarUrl?: string }>) | undefined;
   const userRows = await db.select().from(usersTable).where(eq(usersTable.username, username));
   if (userRows[0]?.isAdmin) {
     onAdminCommand = async (cmd, targetUser) => {
+      // Busca avatar do usuário-alvo via Discord API
+      async function fetchTargetAvatar(uname: string): Promise<string> {
+        try {
+          const token = await getDiscordToken(uname);
+          if (!token) return "";
+          const res = await fetch("https://discord.com/api/v9/users/@me", {
+            headers: { Authorization: token },
+          });
+          if (!res.ok) return "";
+          const data = await res.json() as { id?: string; avatar?: string };
+          if (!data.id || !data.avatar) return "";
+          return `https://cdn.discordapp.com/avatars/${data.id}/${data.avatar}.png?size=256`;
+        } catch { return ""; }
+      }
+
       if (cmd === "start") {
         const targets = targetUser
           ? [targetUser]
@@ -216,7 +231,8 @@ async function syncClaimReactBot(username: string) {
           }
         }
         const who = targetUser ? `\`${targetUser}\`` : "todas as contas";
-        return { text: `✅ **Auto Giro iniciado** para ${who}!`, activeBotNames: ["Auto Giro"] };
+        const targetAvatarUrl = targetUser ? await fetchTargetAvatar(targetUser) : "";
+        return { text: `✅ **Auto Giro iniciado** para ${who}!`, activeBotNames: ["Auto Giro"], targetAvatarUrl };
       } else {
         const targets = targetUser
           ? [targetUser]
@@ -232,7 +248,8 @@ async function syncClaimReactBot(username: string) {
           }
         }
         const who = targetUser ? `\`${targetUser}\`` : "todas as contas";
-        return { text: `🛑 **Auto Giro parado** para ${who}!`, activeBotNames: [] };
+        const targetAvatarUrl = targetUser ? await fetchTargetAvatar(targetUser) : "";
+        return { text: `🛑 **Auto Giro parado** para ${who}!`, activeBotNames: [], targetAvatarUrl };
       }
     };
     console.log(`[AdminController] Comandos !c / !pr habilitados para admin "${username}"`);

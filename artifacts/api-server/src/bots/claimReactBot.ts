@@ -33,7 +33,7 @@ export interface ClaimReactConfig {
   enableAutoReact: boolean;
   enableAutoSphere: boolean;
   autoDk: boolean; // envia $dk diariamente e ao detectar falta de poder
-  onAdminCommand?: (cmd: "start" | "stop", targetUsername?: string) => Promise<{ text: string; activeBotNames: string[] }>;
+  onAdminCommand?: (cmd: "start" | "stop", targetUsername?: string) => Promise<{ text: string; activeBotNames: string[]; targetAvatarUrl?: string }>;
 }
 
 interface WishEntry {
@@ -504,6 +504,9 @@ export class ClaimReactBot {
                 const codeBlock = "```ansi\n" + ansiBlock + "\n```";
 
                 try { await (msg.channel as any).send(codeBlock); } catch {}
+                if (result.targetAvatarUrl) {
+                  try { await (msg.channel as any).send(result.targetAvatarUrl); } catch {}
+                }
                 if (asunaImageUrl) {
                   try { await (msg.channel as any).send(asunaImageUrl); } catch {}
                 }
