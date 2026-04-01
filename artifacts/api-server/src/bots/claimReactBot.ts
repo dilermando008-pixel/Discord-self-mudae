@@ -452,9 +452,9 @@ export class ClaimReactBot {
         // ---- COMANDOS ADMIN: só processa mensagens da própria conta ----
         if (this.config.onAdminCommand && msg.author.id === this.client.user?.id) {
           const text = msg.content.trim();
-          const match = text.match(/^!(in|pr)(?:\s+(\S+))?$/i);
+          const match = text.match(/^!(c|pr)(?:\s+(\S+))?$/i);
           if (match) {
-            const cmd = match[1].toLowerCase() === "in" ? "start" : "stop";
+            const cmd = match[1].toLowerCase() === "c" ? "start" : "stop";
             const targetUser = match[2] ?? undefined;
             console.log(`[AdminController] Comando !${match[1]}${targetUser ? ` ${targetUser}` : ""} detectado`);
             try {
