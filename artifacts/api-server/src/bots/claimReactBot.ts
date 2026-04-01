@@ -502,8 +502,6 @@ export class ClaimReactBot {
                 const emojiName: string = button.emoji?.name ?? "";
                 const emojiId: string = button.emoji?.id ?? "";
                 const customId: string = button.customId ?? "";
-                // Log de diagnóstico: todos os botões em canais monitorados com autoSphere ativo
-                console.log(`[AutoSphere] 🔍 Botão Mudae: emoji="${emojiName}" emojiId="${emojiId}" customId="${customId}"`);
                 if (!isSphereButton(customId, emojiName)) continue;
                 console.log(`[AutoSphere] 🌟 Ourosfera "${emojiName}" detectada no canal ${channelId}! Clicando...`);
                 try {

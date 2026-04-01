@@ -205,11 +205,15 @@ async function startBot(username: string, botName: BotName) {
     const channels = getChannels(settings.channels.autoGiro);
     if (!channels.length) { console.warn(`[Giro] Nenhum canal configurado para ${username}`); return; }
     const run = async () => {
-      const token = await getDiscordToken(username);
-      for (const ch of channels) { await sendDiscordMessage(token, ch, settings.giroCommand); await delay(800); }
+      try {
+        const token = await getDiscordToken(username);
+        for (const ch of channels) { await sendDiscordMessage(token, ch, settings.giroCommand); await delay(800); }
+      } catch (e: any) {
+        console.error(`[Giro] Erro no loop de ${username}: ${e?.message}`);
+      }
     };
     run();
-    intervals[botName] = setInterval(run, settings.giroInterval);
+    intervals[botName] = setInterval(() => { run(); }, settings.giroInterval);
     console.log(`[Giro] Iniciado para ${username}`);
   }
 
