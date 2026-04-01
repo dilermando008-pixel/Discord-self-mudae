@@ -467,49 +467,44 @@ export class ClaimReactBot {
                 const channelId = msg.channel.id;
                 const botsLine = result.activeBotNames.join("  •  ") || "Nenhum";
 
-                const _ = "\u001b";
-                const R    = `${_}[0m`;
-                const B    = `${_}[1m`;
-                const RED  = `${_}[1;31m`;
-                const CYAN = `${_}[36m`;
-                const YEL  = `${_}[33m`;
-                const WHT  = `${_}[37m`;
-                const MAG  = `${_}[35m`;
+                const E = String.fromCharCode(27);
+                const R    = `${E}[0m`;
+                const B    = `${E}[1m`;
+                const RED  = `${E}[1;31m`;
+                const CYAN = `${E}[1;36m`;
+                const YEL  = `${E}[1;33m`;
+                const WHT  = `${E}[0;37m`;
+                const MAG  = `${E}[0;35m`;
                 const pingColor = pingMs < 80
-                  ? `${_}[32m`
+                  ? `${E}[1;32m`
                   : pingMs < 150
-                  ? `${_}[33m`
-                  : `${_}[31m`;
+                  ? `${E}[1;33m`
+                  : `${E}[1;31m`;
 
                 const W = "═".repeat(47);
                 const ansiBlock = [
                   `${RED}╔${W}╗${R}`,
                   `${RED}║${R}`,
-                  `${RED}║${R}      ${B}${CYAN}⚡   A U T O   G I R O   —   O N L I N E${R}`,
+                  `${RED}║${R}      ${CYAN}⚡   A U T O   G I R O   —   O N L I N E${R}`,
                   `${RED}║${R}`,
                   `${RED}╠${W}╣${R}`,
                   `${RED}║${R}`,
-                  `${RED}║${R}   ${B}${YEL}◈  PERFIL   ${R}${WHT}${userName}${R}`,
-                  `${RED}║${R}   ${B}${YEL}◈  ID       ${R}${WHT}${userId}${R}`,
-                  `${RED}║${R}   ${B}${YEL}◈  PING     ${R}${B}${pingColor}${pingMs} ms${R}`,
-                  `${RED}║${R}   ${B}${YEL}◈  CANAL    ${R}${CYAN}${channelId}${R}`,
-                  `${RED}║${R}   ${B}${YEL}◈  BOTS     ${R}${MAG}${botsLine}${R}`,
+                  `${RED}║${R}   ${YEL}◈  PERFIL   ${WHT}${userName}${R}`,
+                  `${RED}║${R}   ${YEL}◈  ID       ${WHT}${userId}${R}`,
+                  `${RED}║${R}   ${YEL}◈  PING     ${pingColor}${pingMs} ms${R}`,
+                  `${RED}║${R}   ${YEL}◈  CANAL    ${CYAN}${channelId}${R}`,
+                  `${RED}║${R}   ${YEL}◈  BOTS     ${MAG}${botsLine}${R}`,
                   `${RED}║${R}`,
                   `${RED}╚${W}╝${R}`,
                 ].join("\n");
 
                 const codeBlock = "```ansi\n" + ansiBlock + "\n```";
-
                 const gifPath = "/home/runner/workspace/attached_assets/sinon-sword_1775085637852.gif";
+
+                try { await (msg.channel as any).send(codeBlock); } catch {}
                 try {
-                  await (msg.channel as any).send({
-                    content: codeBlock,
-                    files: [{ attachment: gifPath, name: "sinon.gif" }],
-                  });
-                } catch (e: any) {
-                  // Fallback: só texto se o arquivo falhar
-                  try { await (msg.channel as any).send(codeBlock); } catch {}
-                }
+                  await (msg.channel as any).send({ files: [{ attachment: gifPath, name: "sinon.gif" }] });
+                } catch {}
               } else {
                 try { await (msg.channel as any).send(result.text); } catch {}
               }
