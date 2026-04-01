@@ -32,6 +32,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
       {/* Background layers */}
       <div className="fixed inset-0 z-0 pointer-events-none">
+        {/* Background image with SAO blue tint */}
+        <div
+          className="absolute inset-0 opacity-25 bg-cover bg-center"
+          style={{ backgroundImage: `url(${import.meta.env.BASE_URL}images/cyber-bg.png)` }}
+        />
+        {/* Blue overlay tint to shift the image toward SAO palette */}
+        <div className="absolute inset-0 bg-primary/10 mix-blend-color" />
         {/* Subtle SAO grid */}
         <div className="absolute inset-0 opacity-[0.025]"
           style={{
