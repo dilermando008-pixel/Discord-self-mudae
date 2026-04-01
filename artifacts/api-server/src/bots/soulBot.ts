@@ -3,7 +3,7 @@ import { Client } from "discord.js-selfbot-v13";
 export interface SoulBotConfig {
   token: string;
   soulChannelId: string;
-  giroChannelIds: string[];
+  wishChannelId: string;
   giroCommand: string;
   soulWishlist: string;
   currentWishlist: string;
@@ -112,11 +112,11 @@ export async function startSoulBot(username: string, config: SoulBotConfig) {
   await stopSoulBot(username);
 
   if (!config.soulChannelId) {
-    console.warn(`[AutoSoul] Canal de 5000 não configurado para ${username}`);
+    console.warn(`[AutoSoul] Canal de monitoramento (5000 keys) não configurado para ${username}`);
     return;
   }
-  if (!config.giroChannelIds.length) {
-    console.warn(`[AutoSoul] Nenhum canal de giro configurado para ${username} (Auto Soul usa canais do Giro)`);
+  if (!config.wishChannelId) {
+    console.warn(`[AutoSoul] Canal de wish/unwish não configurado para ${username}`);
     return;
   }
 
@@ -143,11 +143,9 @@ export async function startSoulBot(username: string, config: SoulBotConfig) {
 
       console.log(`[AutoSoul] 🔑 "${charName}" atingiu 5000 keys para ${username}!`);
 
-      const giroChannel = config.giroChannelIds[0];
-
       const unwishCmd = getUnwishCommand(config.giroCommand);
       await delay(1500);
-      await sendDiscordMessage(config.token, giroChannel, `${unwishCmd} ${charName}`);
+      await sendDiscordMessage(config.token, config.wishChannelId, `${unwishCmd} ${charName}`);
       console.log(`[AutoSoul] 💔 Removido da wish: "${charName}" (cmd: ${unwishCmd})`);
 
       await delay(2000);
@@ -162,7 +160,7 @@ export async function startSoulBot(username: string, config: SoulBotConfig) {
       }
 
       const wishCmd = getWishCommand(config.giroCommand);
-      await sendDiscordMessage(config.token, giroChannel, `${wishCmd} ${replacement}`);
+      await sendDiscordMessage(config.token, config.wishChannelId, `${wishCmd} ${replacement}`);
       console.log(`[AutoSoul] 💖 Adicionado à wish: "${replacement}" (cmd: ${wishCmd})`);
 
       if (wishlistUpdateCallback) {

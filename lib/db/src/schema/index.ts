@@ -37,6 +37,7 @@ export const userBotSettingsTable = pgTable("user_bot_settings", {
   channelAutoReact: text("channel_auto_react").notNull().default(""),
   channelAutoSphere: text("channel_auto_sphere").notNull().default(""),
   channelAutoSoul: text("channel_auto_soul").notNull().default(""),
+  channelAutoSoulWish: text("channel_auto_soul_wish").notNull().default(""),
   autoSoulWishlist: text("auto_soul_wishlist").notNull().default(""),
 });
 

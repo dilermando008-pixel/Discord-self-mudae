@@ -167,7 +167,7 @@ function BotCard({ bot, isActive, isLoading, settings, isSettingsLoading, queryC
   const [localKlDelayReenvio, setLocalKlDelayReenvio] = useState("1500");
   const [localWl, setLocalWl] = useState("");
   const [localDk, setLocalDk] = useState(true);
-  const [localChannels, setLocalChannels] = useState({ autoClaim: "", autoGiro: "", autoKL: "", autoReact: "", autoSphere: "", autoSoul: "" });
+  const [localChannels, setLocalChannels] = useState({ autoClaim: "", autoGiro: "", autoKL: "", autoReact: "", autoSphere: "", autoSoul: "", autoSoulWish: "" });
   const [localKakeraTypes, setLocalKakeraTypes] = useState<string[]>(ALL_KAKERA_TYPES.map(k => k.id));
   const [localSoulWishlist, setLocalSoulWishlist] = useState("");
 
@@ -182,7 +182,7 @@ function BotCard({ bot, isActive, isLoading, settings, isSettingsLoading, queryC
       setLocalWl(settings.wishlist ?? "");
       setLocalDk(settings.autoDk ?? true);
       setLocalSoulWishlist(settings.autoSoulWishlist ?? "");
-      if (settings.channels) setLocalChannels({ autoClaim: "", autoGiro: "", autoKL: "", autoReact: "", autoSphere: "", autoSoul: "", ...settings.channels });
+      if (settings.channels) setLocalChannels({ autoClaim: "", autoGiro: "", autoKL: "", autoReact: "", autoSphere: "", autoSoul: "", autoSoulWish: "", ...settings.channels });
       if (settings.kakeraTypes) {
         setLocalKakeraTypes(settings.kakeraTypes.split(",").map((k: string) => k.trim()).filter(Boolean));
       }
@@ -391,26 +391,26 @@ function BotCard({ bot, isActive, isLoading, settings, isSettingsLoading, queryC
                       <p className="text-[11px] text-amber-200 font-mono pl-3">→ Monitora o canal de 5000 keys configurado</p>
                       <p className="text-[11px] text-amber-200 font-mono pl-3">→ Detecta personagem com 5000 keys e envia <strong>$wr [personagem]</strong></p>
                       <p className="text-[11px] text-amber-200 font-mono pl-3">→ Adiciona substituto da lista via <strong>$fwl [personagem]</strong></p>
-                      <p className="text-[11px] text-amber-200 font-mono pl-3">→ Usa o 1º canal do Auto Giro para enviar os comandos</p>
+                      <p className="text-[11px] text-amber-200 font-mono pl-3">→ Envia os comandos no <strong>canal de wish</strong> configurado abaixo</p>
                     </div>
 
-                    {/* Canal de 5000 keys */}
+                    {/* Canal de wish/unwish */}
                     <div className="space-y-1.5">
                       <label className="text-xs uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
-                        <Hash className="w-3.5 h-3.5" /> Canal de notificação de 5000 keys
+                        <Hash className="w-3.5 h-3.5" /> Canal de wish/unwish (onde enviar $wr e $fwl)
                       </label>
                       <div className="flex gap-2">
                         <Input
-                          value={localChannels.autoSoul}
-                          onChange={(e) => setLocalChannels(prev => ({ ...prev, autoSoul: e.target.value }))}
+                          value={localChannels.autoSoulWish}
+                          onChange={(e) => setLocalChannels(prev => ({ ...prev, autoSoulWish: e.target.value }))}
                           className="font-mono text-sm h-8"
-                          placeholder="ID do canal onde Mudae anuncia 5000 keys"
+                          placeholder="ID do canal onde o bot envia $wr e $fwl"
                         />
-                        <Button size="sm" className="h-8 px-3" onClick={() => save({ channels: { ...localChannels, autoSoul: localChannels.autoSoul } })} disabled={isSaving}>
+                        <Button size="sm" className="h-8 px-3" onClick={() => save({ channels: { ...localChannels } })} disabled={isSaving}>
                           {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                         </Button>
                       </div>
-                      <p className="text-[11px] text-muted-foreground">Canal onde o Mudae posta quando um personagem atinge 5000 keys</p>
+                      <p className="text-[11px] text-muted-foreground">Canal onde serão enviados os comandos <span className="font-mono text-amber-300">$wr</span> e <span className="font-mono text-amber-300">$fwl</span> (pode ser diferente do canal de monitoramento acima)</p>
                     </div>
 
                     {/* Lista de personagens substitutos */}

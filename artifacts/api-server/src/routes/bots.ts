@@ -20,6 +20,7 @@ interface BotChannels {
   autoReact: string;
   autoSphere: string;
   autoSoul: string;
+  autoSoulWish: string;
 }
 
 interface BotSettings {
@@ -85,7 +86,7 @@ async function getDbSettings(username: string): Promise<BotSettings> {
       klDelayArlp: 1500, klDelayReenvio: 1500, wishlist: "", autoDk: true,
       kakeraTypes: "kakera,kakeraY,kakeraO,kakeraR,kakeraW,kakeraP,kakeraB,kakeraT,kakeraG,kakeraL",
       autoSoulWishlist: "",
-      channels: { autoClaim: "", autoGiro: "", autoKL: "", autoReact: "", autoSphere: "", autoSoul: "" },
+      channels: { autoClaim: "", autoGiro: "", autoKL: "", autoReact: "", autoSphere: "", autoSoul: "", autoSoulWish: "" },
     };
   }
   return {
@@ -106,6 +107,7 @@ async function getDbSettings(username: string): Promise<BotSettings> {
       autoReact: s.channelAutoReact,
       autoSphere: s.channelAutoSphere,
       autoSoul: s.channelAutoSoul,
+      autoSoulWish: s.channelAutoSoulWish,
     },
   };
 }
@@ -245,11 +247,10 @@ async function startBot(username: string, botName: BotName) {
   if (botName === "autoSoul") {
     const token = await getDiscordToken(username);
     if (!token) { console.warn(`[AutoSoul] Token não configurado para ${username}`); return; }
-    const giroChannels = getChannels(settings.channels.autoGiro);
     await startSoulBot(username, {
       token,
       soulChannelId: settings.channels.autoSoul,
-      giroChannelIds: giroChannels,
+      wishChannelId: settings.channels.autoSoulWish,
       giroCommand: settings.giroCommand,
       soulWishlist: settings.autoSoulWishlist,
       currentWishlist: settings.wishlist,
@@ -386,6 +387,7 @@ router.put("/bots/settings", async (req, res) => {
     update.channelAutoReact = ch.autoReact;
     update.channelAutoSphere = ch.autoSphere;
     update.channelAutoSoul = ch.autoSoul;
+    update.channelAutoSoulWish = ch.autoSoulWish;
   }
 
   if (Object.keys(update).length) {
