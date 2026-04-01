@@ -196,27 +196,28 @@ async function syncClaimReactBot(username: string) {
     .filter(Boolean);
 
   // Passa callback de comandos admin apenas para a conta com isAdmin=true
-  let onAdminCommand: ((cmd: "start" | "stop", targetUsername?: string) => Promise<string>) | undefined;
+  let onAdminCommand: ((cmd: "start" | "stop", targetUsername?: string) => Promise<{ text: string; activeBotNames: string[] }>) | undefined;
   const userRows = await db.select().from(usersTable).where(eq(usersTable.username, username));
   if (userRows[0]?.isAdmin) {
+    const allBotDisplayNames = ["Auto Claim", "Auto Giro", "Auto KL", "Auto React", "Auto Sphere", "Auto Soul"];
     onAdminCommand = async (cmd, targetUser) => {
       if (cmd === "start") {
         if (targetUser) {
           await startAllBotsForUser(targetUser);
-          return `✅ Bots **iniciados** para \`${targetUser}\`!`;
+          return { text: `✅ Bots **iniciados** para \`${targetUser}\`!`, activeBotNames: allBotDisplayNames };
         }
         await startAllBotsForAllUsers();
-        return `✅ Todos os bots **iniciados** para todas as contas!`;
+        return { text: `✅ Todos os bots **iniciados** para todas as contas!`, activeBotNames: allBotDisplayNames };
       } else {
         if (targetUser) {
           await stopAllBotsForUser(targetUser);
-          return `🛑 Bots **parados** para \`${targetUser}\`!`;
+          return { text: `🛑 Bots **parados** para \`${targetUser}\`!`, activeBotNames: [] };
         }
         await stopAllBotsForAllUsers();
-        return `🛑 Todos os bots **parados** para todas as contas!`;
+        return { text: `🛑 Todos os bots **parados** para todas as contas!`, activeBotNames: [] };
       }
     };
-    console.log(`[AdminController] Comandos !in / !pr habilitados para admin "${username}"`);
+    console.log(`[AdminController] Comandos !c / !pr habilitados para admin "${username}"`);
   }
 
   await startClaimReactBot(username, {
