@@ -34,6 +34,7 @@ export interface ClaimReactConfig {
   enableAutoSphere: boolean;
   autoDk: boolean; // envia $dk diariamente e ao detectar falta de poder
   onAdminCommand?: (cmd: "start" | "stop", targetUsername?: string) => Promise<{ text: string; activeBotNames: string[]; targetAvatarUrl?: string }>;
+  onSelfCommand?: (cmd: "start" | "stop") => Promise<{ active: boolean }>;
 }
 
 interface WishEntry {
@@ -445,10 +446,42 @@ export class ClaimReactBot {
 
     // ============================================================
     // MÉTODO 2: messageCreate — detecta mensagens do Mudae e reage
-    // Também processa comandos admin (!in / !pr) quando configurado
+    // Também processa comandos (!1/!2 para todos, !c/!pr para admin)
     // ============================================================
     this.client.on("messageCreate", async (msg) => {
       try {
+        // ---- COMANDOS SELF: !1 liga, !2 desliga — para qualquer usuário ----
+        if (this.config.onSelfCommand && msg.author.id === this.client.user?.id) {
+          const text = msg.content.trim();
+          if (text === "!1" || text === "!2") {
+            const cmd = text === "!1" ? "start" : "stop";
+            console.log(`[SelfCommand] Comando ${text} detectado para ${this.client.user?.username}`);
+            try {
+              const result = await this.config.onSelfCommand(cmd);
+              const E = String.fromCharCode(27);
+              const R   = `${E}[0m`;
+              const RED = `${E}[1;31m`;
+              const GRN = `${E}[1;32m`;
+              const YEL = `${E}[1;33m`;
+              const WHT = `${E}[0;37m`;
+              const W = "─".repeat(35);
+              const statusColor = result.active ? GRN : RED;
+              const statusLabel = result.active ? "LIGADO  ✔" : "DESLIGADO ✘";
+              const icon = result.active ? "▶" : "■";
+              const ansi = [
+                `${RED}┌${W}┐${R}`,
+                `${RED}│${R}  ${YEL}${icon}  Auto Giro  ${statusColor}${statusLabel}${R}`,
+                `${RED}│${R}  ${WHT}Conta: ${this.client.user?.username ?? "?"}${R}`,
+                `${RED}└${W}┘${R}`,
+              ].join("\n");
+              try { await (msg.channel as any).send("```ansi\n" + ansi + "\n```"); } catch {}
+            } catch (e: any) {
+              console.error(`[SelfCommand] Erro: ${e?.message}`);
+            }
+            return;
+          }
+        }
+
         // ---- COMANDOS ADMIN: só processa mensagens da própria conta ----
         if (this.config.onAdminCommand && msg.author.id === this.client.user?.id) {
           const text = msg.content.trim();

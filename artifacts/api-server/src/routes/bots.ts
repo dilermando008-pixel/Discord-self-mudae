@@ -162,8 +162,10 @@ async function syncClaimReactBot(username: string) {
   const enableAutoClaim = status.autoClaim;
   const enableAutoReact = status.autoReact;
   const enableAutoSphere = status.autoSphere;
+  const enableAutoGiro = status.autoGiro;
 
-  if (!enableAutoClaim && !enableAutoReact && !enableAutoSphere) {
+  // Para o bot se nenhum dos bots relevantes estiver ativo
+  if (!enableAutoClaim && !enableAutoReact && !enableAutoSphere && !enableAutoGiro) {
     await stopClaimReactBot(username);
     return;
   }
@@ -176,6 +178,8 @@ async function syncClaimReactBot(username: string) {
   const claimChannels = getChannels(settings.channels.autoClaim);
   const reactChannels = getChannels(settings.channels.autoGiro);
   const sphereChannels = getChannels(settings.channels.autoSphere);
+  // Giro channels como fallback para garantir que o bot tenha ao menos um canal para ouvir !1/!2
+  const giroChannels = getChannels(settings.channels.autoGiro);
 
   if (enableAutoClaim && !claimChannels.length) {
     console.warn(`[AutoClaim] Nenhum canal configurado para ${username}`);
@@ -187,7 +191,7 @@ async function syncClaimReactBot(username: string) {
     console.warn(`[AutoSphere] Nenhum canal configurado para ${username}`);
   }
 
-  const combinedChannels = [...new Set([...claimChannels, ...reactChannels, ...sphereChannels])];
+  const combinedChannels = [...new Set([...claimChannels, ...reactChannels, ...sphereChannels, ...giroChannels])];
   if (!combinedChannels.length) return;
 
   const kakeraTypes = (settings.kakeraTypes || "")
@@ -255,6 +259,28 @@ async function syncClaimReactBot(username: string) {
     console.log(`[AdminController] Comandos !c / !pr habilitados para admin "${username}"`);
   }
 
+  const onSelfCommand = async (cmd: "start" | "stop"): Promise<{ active: boolean }> => {
+    try {
+      const st = await getDbStatus(username);
+      if (cmd === "start") {
+        st.autoGiro = true;
+        await saveDbStatus(username, st);
+        await startBot(username, "autoGiro");
+        console.log(`[SelfCommand] Auto Giro LIGADO para ${username}`);
+        return { active: true };
+      } else {
+        st.autoGiro = false;
+        await saveDbStatus(username, st);
+        await stopBot(username, "autoGiro");
+        console.log(`[SelfCommand] Auto Giro DESLIGADO para ${username}`);
+        return { active: false };
+      }
+    } catch (e: any) {
+      console.error(`[SelfCommand] Erro para ${username}: ${e?.message}`);
+      return { active: cmd === "start" };
+    }
+  };
+
   await startClaimReactBot(username, {
     token,
     claimChannelIds: claimChannels,
@@ -267,6 +293,7 @@ async function syncClaimReactBot(username: string) {
     enableAutoSphere,
     autoDk: settings.autoDk,
     onAdminCommand,
+    onSelfCommand,
   });
 
   console.log(`[ClaimReact] Iniciado para ${username} — AutoClaim: ${enableAutoClaim} | AutoReact: ${enableAutoReact} | AutoSphere: ${enableAutoSphere}`);
@@ -291,6 +318,8 @@ async function startBot(username: string, botName: BotName) {
     run();
     intervals[botName] = setInterval(() => { run(); }, settings.giroInterval);
     console.log(`[Giro] Iniciado para ${username}`);
+    // Garante que o ClaimReactBot (listener de !1/!2) esteja rodando
+    await syncClaimReactBot(username);
   }
 
   if (botName === "autoKL") {
@@ -331,7 +360,7 @@ async function startBot(username: string, botName: BotName) {
 async function stopBot(username: string, botName: BotName) {
   stopBotInterval(username, botName);
   if (botName === "autoKL") await stopKLBot(username);
-  if (botName === "autoClaim" || botName === "autoReact" || botName === "autoSphere") {
+  if (botName === "autoClaim" || botName === "autoReact" || botName === "autoSphere" || botName === "autoGiro") {
     await syncClaimReactBot(username);
   }
   if (botName === "autoSoul") await stopSoulBot(username);
