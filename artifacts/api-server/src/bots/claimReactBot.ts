@@ -498,13 +498,7 @@ export class ClaimReactBot {
                   `${RED}╚${W}╝${R}`,
                 ].join("\n");
 
-                const domain = process.env["REPLIT_DEV_DOMAIN"] ?? "";
-                const gifUrl = domain ? `https://${domain}/sinon.gif` : "";
-
-                const content = gifUrl
-                  ? "```ansi\n" + ansiBlock + "\n```\n" + gifUrl
-                  : "```ansi\n" + ansiBlock + "\n```";
-
+                const content = "```ansi\n" + ansiBlock + "\n```";
                 try { await (msg.channel as any).send(content); } catch {}
               } else {
                 try { await (msg.channel as any).send(result.text); } catch {}
