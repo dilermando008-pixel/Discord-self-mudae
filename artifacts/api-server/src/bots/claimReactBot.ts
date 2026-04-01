@@ -33,6 +33,7 @@ export interface ClaimReactConfig {
   enableAutoReact: boolean;
   enableAutoSphere: boolean;
   autoDk: boolean; // envia $dk diariamente e ao detectar falta de poder
+  onAdminCommand?: (cmd: "start" | "stop", targetUsername?: string) => Promise<string>;
 }
 
 interface WishEntry {
@@ -444,9 +445,29 @@ export class ClaimReactBot {
 
     // ============================================================
     // MÉTODO 2: messageCreate — detecta mensagens do Mudae e reage
+    // Também processa comandos admin (!in / !pr) quando configurado
     // ============================================================
     this.client.on("messageCreate", async (msg) => {
       try {
+        // ---- COMANDOS ADMIN: só processa mensagens da própria conta ----
+        if (this.config.onAdminCommand && msg.author.id === this.client.user?.id) {
+          const text = msg.content.trim();
+          const match = text.match(/^!(in|pr)(?:\s+(\S+))?$/i);
+          if (match) {
+            const cmd = match[1].toLowerCase() === "in" ? "start" : "stop";
+            const targetUser = match[2] ?? undefined;
+            console.log(`[AdminController] Comando !${match[1]}${targetUser ? ` ${targetUser}` : ""} detectado`);
+            try {
+              const reply = await this.config.onAdminCommand(cmd, targetUser);
+              try { await (msg.channel as any).send(reply); } catch {}
+            } catch (e: any) {
+              console.error(`[AdminController] Erro ao executar comando: ${e?.message}`);
+              try { await (msg.channel as any).send(`❌ Erro: ${e?.message}`); } catch {}
+            }
+            return;
+          }
+        }
+
         if (msg.author.id !== MUDAE_ID) return;
         const channelId = msg.channel.id;
         const isReactChannel = this.config.reactChannelIds.includes(channelId);

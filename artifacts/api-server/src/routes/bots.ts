@@ -4,8 +4,6 @@ import { getDiscordToken } from "./config";
 import { startKLBot, stopKLBot } from "../bots/klBot";
 import { startClaimReactBot, stopClaimReactBot, updateClaimReactBotConfig } from "../bots/claimReactBot";
 import { startSoulBot, stopSoulBot, setSoulBotWishlistCallback } from "../bots/soulBot";
-import { startAdminControllerBot, stopAdminControllerBot } from "../bots/adminControllerBot";
-import { setTokenChangedCallback } from "./config";
 import { db, userBotSettingsTable, userBotStatusTable, usersTable, userConfigsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
@@ -197,6 +195,30 @@ async function syncClaimReactBot(username: string) {
     .map((k) => k.trim())
     .filter(Boolean);
 
+  // Passa callback de comandos admin apenas para a conta com isAdmin=true
+  let onAdminCommand: ((cmd: "start" | "stop", targetUsername?: string) => Promise<string>) | undefined;
+  const userRows = await db.select().from(usersTable).where(eq(usersTable.username, username));
+  if (userRows[0]?.isAdmin) {
+    onAdminCommand = async (cmd, targetUser) => {
+      if (cmd === "start") {
+        if (targetUser) {
+          await startAllBotsForUser(targetUser);
+          return `✅ Bots **iniciados** para \`${targetUser}\`!`;
+        }
+        await startAllBotsForAllUsers();
+        return `✅ Todos os bots **iniciados** para todas as contas!`;
+      } else {
+        if (targetUser) {
+          await stopAllBotsForUser(targetUser);
+          return `🛑 Bots **parados** para \`${targetUser}\`!`;
+        }
+        await stopAllBotsForAllUsers();
+        return `🛑 Todos os bots **parados** para todas as contas!`;
+      }
+    };
+    console.log(`[AdminController] Comandos !in / !pr habilitados para admin "${username}"`);
+  }
+
   await startClaimReactBot(username, {
     token,
     claimChannelIds: claimChannels,
@@ -208,6 +230,7 @@ async function syncClaimReactBot(username: string) {
     enableAutoReact,
     enableAutoSphere,
     autoDk: settings.autoDk,
+    onAdminCommand,
   });
 
   console.log(`[ClaimReact] Iniciado para ${username} — AutoClaim: ${enableAutoClaim} | AutoReact: ${enableAutoReact} | AutoSphere: ${enableAutoSphere}`);
@@ -343,30 +366,38 @@ async function stopAllBotsForAllUsers(): Promise<void> {
   }
 }
 
-async function initAdminControllerBot(): Promise<void> {
-  try {
-    const rows = await db
-      .select({ username: usersTable.username, userKey: userConfigsTable.userKey })
-      .from(usersTable)
-      .innerJoin(userConfigsTable, eq(usersTable.username, userConfigsTable.username))
-      .where(eq(usersTable.isAdmin, true));
-
-    const admin = rows.find((r) => r.userKey && r.userKey.trim().length > 0);
-    if (!admin) {
-      console.log("[AdminController] Nenhum admin com token Discord configurado — bot admin não iniciado");
-      return;
+async function startAllBotsForUser(username: string): Promise<void> {
+  const userRows = await db.select().from(usersTable).where(eq(usersTable.username, username));
+  if (!userRows.length) throw new Error(`Usuário "${username}" não encontrado`);
+  await ensureUserRows(username);
+  const newStatus: Record<BotName, boolean> = {
+    autoClaim: true, autoGiro: true, autoKL: true,
+    autoReact: true, autoSphere: true, autoSoul: true,
+  };
+  await saveDbStatus(username, newStatus);
+  for (const botName of validBots) {
+    try { await startBot(username, botName); } catch (e: any) {
+      console.error(`[AdminController] Erro ao iniciar ${botName} para ${username}: ${e?.message}`);
     }
-
-    await startAdminControllerBot(admin.userKey, startAllBotsForAllUsers, stopAllBotsForAllUsers);
-  } catch (e: any) {
-    console.error("[AdminController] Erro ao iniciar bot admin:", e?.message);
   }
+  console.log(`[AdminController] ✅ Todos os bots iniciados para ${username}`);
 }
 
-initAdminControllerBot();
-
-// Re-inicia o bot admin sempre que o admin atualiza seu token Discord
-setTokenChangedCallback(initAdminControllerBot);
+async function stopAllBotsForUser(username: string): Promise<void> {
+  const userRows = await db.select().from(usersTable).where(eq(usersTable.username, username));
+  if (!userRows.length) throw new Error(`Usuário "${username}" não encontrado`);
+  const newStatus: Record<BotName, boolean> = {
+    autoClaim: false, autoGiro: false, autoKL: false,
+    autoReact: false, autoSphere: false, autoSoul: false,
+  };
+  await saveDbStatus(username, newStatus);
+  for (const botName of validBots) {
+    try { await stopBot(username, botName); } catch (e: any) {
+      console.error(`[AdminController] Erro ao parar ${botName} para ${username}: ${e?.message}`);
+    }
+  }
+  console.log(`[AdminController] 🛑 Todos os bots parados para ${username}`);
+}
 
 // ── Callback chamado pelo soulBot quando troca personagens na wishlist ──────
 setSoulBotWishlistCallback(async (username, removedChar, addedChar) => {
