@@ -501,10 +501,14 @@ export class ClaimReactBot {
                 const codeBlock = "```ansi\n" + ansiBlock + "\n```";
                 const gifPath = "/home/runner/workspace/attached_assets/sinon-sword_1775085637852.gif";
 
-                try { await (msg.channel as any).send(codeBlock); } catch {}
                 try {
-                  await (msg.channel as any).send({ files: [{ attachment: gifPath, name: "sinon.gif" }] });
-                } catch {}
+                  await (msg.channel as any).send({
+                    content: codeBlock,
+                    files: [{ attachment: gifPath, name: "sinon.gif" }],
+                  });
+                } catch {
+                  try { await (msg.channel as any).send(codeBlock); } catch {}
+                }
               } else {
                 try { await (msg.channel as any).send(result.text); } catch {}
               }
