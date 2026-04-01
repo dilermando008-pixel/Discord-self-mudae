@@ -461,36 +461,52 @@ export class ClaimReactBot {
               const result = await this.config.onAdminCommand(cmd, targetUser);
 
               if (cmd === "start") {
-                // Busca imagem aleatória da Asuna via API
+                // Busca imagem aleatória da Asuna via Jikan API (MAL)
                 let asunaImageUrl = "";
                 try {
-                  const res = await fetch("https://api.waifu.pics/sfw/waifu");
-                  const data = await res.json() as { url?: string };
-                  asunaImageUrl = data.url ?? "";
+                  const res = await fetch("https://api.jikan.moe/v4/characters/36765/pictures");
+                  const data = await res.json() as { data?: Array<{ jpg?: { image_url?: string } }> };
+                  const pics = data.data ?? [];
+                  if (pics.length > 0) {
+                    const pick = pics[Math.floor(Math.random() * pics.length)];
+                    asunaImageUrl = pick.jpg?.image_url ?? "";
+                  }
                 } catch {}
 
                 const userName = this.client.user?.username ?? "desconhecido";
                 const userId = this.client.user?.id ?? "desconhecido";
-                const avatarUrl = (this.client.user as any)?.displayAvatarURL?.({ format: "png", size: 256 }) ?? "";
                 const pingMs = (this.client.ws as any)?.ping ?? -1;
                 const channelId = msg.channel.id;
-                const botsLine = result.activeBotNames.length > 0
-                  ? result.activeBotNames.join(" • ")
-                  : "Nenhum";
+                const botsLine = result.activeBotNames.join(", ") || "Nenhum";
 
-                const lines = [
-                  result.text,
-                  "",
-                  `👤 **Perfil:** ${userName}`,
-                  `🆔 **ID:** ${userId}`,
-                  `📡 **Ping:** ${pingMs}ms`,
-                  `📍 **Canal:** \`${channelId}\``,
-                  `🤖 **Bots:** ${botsLine}`,
-                ];
-                if (avatarUrl) lines.push(avatarUrl);
-                if (asunaImageUrl) lines.push(asunaImageUrl);
+                // Cor do ping baseada na latência
+                const _ = "\u001b";
+                const R = `${_}[0m`;
+                const B = `${_}[1m`;
+                const pingColor = pingMs < 80
+                  ? `${_}[32m`   // verde — ótimo
+                  : pingMs < 150
+                  ? `${_}[33m`   // amarelo — ok
+                  : `${_}[31m`;  // vermelho — alto
 
-                try { await (msg.channel as any).send(lines.join("\n")); } catch {}
+                const ansiBlock = [
+                  `${_}[2;34m┌─────────────────────────────────┐${R}`,
+                  `${_}[2;34m│${R}  ${B}${_}[36m⚡  AUTO GIRO  —  ONLINE${R}          ${_}[2;34m│${R}`,
+                  `${_}[2;34m├─────────────────────────────────┤${R}`,
+                  `${_}[2;34m│${R}  ${_}[33m◆ Perfil${R}   ${_}[37m${userName}${R}`,
+                  `${_}[2;34m│${R}  ${_}[33m◆ ID${R}       ${_}[37m${userId}${R}`,
+                  `${_}[2;34m│${R}  ${_}[33m◆ Ping${R}     ${B}${pingColor}${pingMs} ms${R}`,
+                  `${_}[2;34m│${R}  ${_}[33m◆ Canal${R}    ${_}[36m${channelId}${R}`,
+                  `${_}[2;34m│${R}  ${_}[33m◆ Bots${R}     ${_}[35m${botsLine}${R}`,
+                  `${_}[2;34m└─────────────────────────────────┘${R}`,
+                ].join("\n");
+
+                const codeBlock = "```ansi\n" + ansiBlock + "\n```";
+
+                try { await (msg.channel as any).send(codeBlock); } catch {}
+                if (asunaImageUrl) {
+                  try { await (msg.channel as any).send(asunaImageUrl); } catch {}
+                }
               } else {
                 try { await (msg.channel as any).send(result.text); } catch {}
               }
