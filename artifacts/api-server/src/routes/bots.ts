@@ -249,7 +249,6 @@ async function startBot(username: string, botName: BotName) {
     if (!token) { console.warn(`[AutoSoul] Token não configurado para ${username}`); return; }
     await startSoulBot(username, {
       token,
-      soulChannelId: settings.channels.autoSoul,
       wishChannelId: settings.channels.autoSoulWish,
       giroCommand: settings.giroCommand,
       soulWishlist: settings.autoSoulWishlist,

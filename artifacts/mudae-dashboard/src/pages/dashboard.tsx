@@ -243,8 +243,8 @@ function BotCard({ bot, isActive, isLoading, settings, isSettingsLoading, queryC
             <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.25 }} className="overflow-hidden">
               <div className="pt-4 space-y-4">
 
-                {/* Channels — all bots */}
-                <div className="space-y-1.5">
+                {/* Channels — todos os bots exceto autoSoul (usa campo próprio) */}
+                <div className={cn("space-y-1.5", bot.id === "autoSoul" && "hidden")}>
                   <label className="text-xs uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
                     <Hash className="w-3.5 h-3.5" /> Canais (IDs separados por vírgula)
                   </label>
@@ -388,10 +388,10 @@ function BotCard({ bot, isActive, isLoading, settings, isSettingsLoading, queryC
                       <p className="text-[11px] text-amber-300 font-mono flex items-center gap-1.5">
                         <Star className="w-3 h-3 shrink-0" /> Como funciona:
                       </p>
-                      <p className="text-[11px] text-amber-200 font-mono pl-3">→ Monitora o canal de 5000 keys configurado</p>
-                      <p className="text-[11px] text-amber-200 font-mono pl-3">→ Detecta personagem com 5000 keys e envia <strong>$wr [personagem]</strong></p>
-                      <p className="text-[11px] text-amber-200 font-mono pl-3">→ Adiciona substituto da lista via <strong>$fwl [personagem]</strong></p>
-                      <p className="text-[11px] text-amber-200 font-mono pl-3">→ Envia os comandos no <strong>canal de wish</strong> configurado abaixo</p>
+                      <p className="text-[11px] text-amber-200 font-mono pl-3">→ A cada <strong>2 horas</strong> envia <span className="text-amber-300 font-bold">$wly!=</span> no canal configurado</p>
+                      <p className="text-[11px] text-amber-200 font-mono pl-3">→ Lê a resposta do Mudae e detecta personagens com <strong>Soulkeys ≥ 5000</strong></p>
+                      <p className="text-[11px] text-amber-200 font-mono pl-3">→ Remove cada um com <span className="text-amber-300 font-bold">$wr [personagem]</span></p>
+                      <p className="text-[11px] text-amber-200 font-mono pl-3">→ Adiciona substituto da lista com <span className="text-amber-300 font-bold">$fwl [personagem]</span></p>
                     </div>
 
                     {/* Canal de wish/unwish */}

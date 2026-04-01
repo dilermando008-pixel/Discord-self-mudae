@@ -2,7 +2,6 @@ import { Client } from "discord.js-selfbot-v13";
 
 export interface SoulBotConfig {
   token: string;
-  soulChannelId: string;
   wishChannelId: string;
   giroCommand: string;
   soulWishlist: string;
@@ -16,8 +15,17 @@ export type WishlistUpdateCallback = (
   addedChar: string | null
 ) => Promise<void>;
 
-const activeSoulBots = new Map<string, Client>();
+interface ParsedChar {
+  name: string;
+  soulkeys: number;
+}
+
+const activeSoulBots = new Map<string, { client: Client; timer: NodeJS.Timeout | null }>();
 let wishlistUpdateCallback: WishlistUpdateCallback | null = null;
+
+const SOUL_CHECK_INTERVAL = 2 * 60 * 60 * 1000; // 2 horas
+const SOUL_CHECK_COMMAND = "$wly!=";
+const MUDAE_RESPONSE_WAIT_MS = 10000;
 
 export function setSoulBotWishlistCallback(cb: WishlistUpdateCallback) {
   wishlistUpdateCallback = cb;
@@ -60,37 +68,34 @@ function getUnwishCommand(_giroCommand: string): string {
   return "$wr";
 }
 
-function parseCharNameFrom5000(content: string, embeds: any[]): string | null {
-  const PATTERNS = [
-    /\*\*([^*]+)\*\*\s+has reached\s+5000/i,
-    /\*\*([^*]+)\*\*\s+atingiu\s+5000/i,
-    /\*\*([^*]+)\*\*\s+chegou a\s+5000/i,
-    /\*\*([^*]+)\*\*\s+agora tem\s+5000/i,
-    /\*\*([^*]+)\*\*.*5000\s*keys/i,
-    /\*\*([^*]+)\*\*.*soul/i,
-    /([^\n*]+)\s+has reached\s+5000/i,
-    /([^\n*]+)\s+atingiu\s+5000/i,
-  ];
-
-  const fullText = [
-    content,
-    ...embeds.flatMap((e) => [e.title ?? "", e.description ?? "", e.footer?.text ?? ""]),
-  ].join("\n");
-
-  if (!fullText.includes("5000") && !fullText.toLowerCase().includes("soul")) return null;
-
-  for (const pat of PATTERNS) {
-    const match = fullText.match(pat);
-    if (match?.[1]) return match[1].trim();
-  }
-
-  return null;
+function parseSoulkeysNumber(raw: string): number {
+  // "44.763" → 44763, "5.000" → 5000 (separador de milhar PT-BR)
+  return parseInt(raw.replace(/\./g, ""), 10);
 }
 
-function pickReplacement(
-  currentWishlist: string,
-  soulWishlist: string
-): string | null {
+function parseWlyResponse(rawText: string): ParsedChar[] {
+  const results: ParsedChar[] = [];
+  const lines = rawText.split("\n");
+
+  for (const line of lines) {
+    const skMatch = line.match(/\(Soulkeys:\s*([\d.]+)\)/);
+    if (!skMatch) continue;
+
+    const soulkeys = parseSoulkeysNumber(skMatch[1]);
+    if (isNaN(soulkeys)) continue;
+
+    // Nome é tudo antes do primeiro emoji ✅ ⭐ 🔐
+    const nameMatch = line.match(/^([^✅⭐🔐\u2605\u2714\uD83D]+?)\s*[✅⭐🔐]/);
+    const name = nameMatch ? nameMatch[1].trim() : null;
+    if (!name) continue;
+
+    results.push({ name, soulkeys });
+  }
+
+  return results;
+}
+
+function pickReplacement(currentWishlist: string, soulWishlist: string): string | null {
   const current = currentWishlist
     .split(",")
     .map((c) => c.trim().toLowerCase())
@@ -108,68 +113,135 @@ function pickReplacement(
   return null;
 }
 
+async function collectMudaeResponse(client: Client, channelId: string): Promise<string> {
+  return new Promise((resolve) => {
+    const collected: string[] = [];
+
+    const handler = (message: any) => {
+      if (message.channel.id !== channelId) return;
+      if (!message.author.bot) return;
+
+      const content = message.content ?? "";
+      const embedTexts = message.embeds
+        .map((e: any) =>
+          [e.title, e.description, ...(e.fields ?? []).map((f: any) => f.value)]
+            .filter(Boolean)
+            .join("\n")
+        )
+        .join("\n");
+
+      const full = [content, embedTexts].filter(Boolean).join("\n");
+      if (full.includes("Soulkeys")) {
+        collected.push(full);
+      }
+    };
+
+    client.on("messageCreate", handler);
+
+    setTimeout(() => {
+      client.off("messageCreate", handler);
+      resolve(collected.join("\n"));
+    }, MUDAE_RESPONSE_WAIT_MS);
+  });
+}
+
+async function runSoulCheck(client: Client, config: SoulBotConfig) {
+  if (!config.wishChannelId) return;
+
+  console.log(`[AutoSoul] 🔍 Verificando wishlist de ${config.username} com ${SOUL_CHECK_COMMAND}...`);
+
+  const responsePromise = collectMudaeResponse(client, config.wishChannelId);
+  await sendDiscordMessage(config.token, config.wishChannelId, SOUL_CHECK_COMMAND);
+
+  const rawResponse = await responsePromise;
+
+  if (!rawResponse) {
+    console.log(`[AutoSoul] Nenhuma resposta de soulkeys recebida para ${config.username}`);
+    return;
+  }
+
+  const chars = parseWlyResponse(rawResponse);
+  const over5000 = chars.filter((c) => c.soulkeys >= 5000);
+
+  if (over5000.length === 0) {
+    console.log(`[AutoSoul] ✅ Nenhum personagem com 5000+ soulkeys para ${config.username}`);
+    return;
+  }
+
+  console.log(`[AutoSoul] ⚠️ ${over5000.length} personagem(ns) com 5000+ soulkeys para ${config.username}: ${over5000.map((c) => `"${c.name}" (${c.soulkeys.toLocaleString()})`).join(", ")}`);
+
+  // Wishlist atual (pode ser atualizada a cada iteração)
+  let currentWishlist = config.currentWishlist;
+
+  for (const char of over5000) {
+    const unwishCmd = getUnwishCommand(config.giroCommand);
+    await delay(1500);
+    await sendDiscordMessage(config.token, config.wishChannelId, `${unwishCmd} ${char.name}`);
+    console.log(`[AutoSoul] 💔 Removido: "${char.name}" (${char.soulkeys.toLocaleString()} soulkeys)`);
+
+    await delay(2000);
+
+    const replacement = pickReplacement(currentWishlist, config.soulWishlist);
+    if (!replacement) {
+      console.warn(`[AutoSoul] Sem substitutos disponíveis para ${config.username}`);
+      if (wishlistUpdateCallback) {
+        await wishlistUpdateCallback(config.username, char.name, null);
+      }
+      continue;
+    }
+
+    const wishCmd = getWishCommand(config.giroCommand);
+    await sendDiscordMessage(config.token, config.wishChannelId, `${wishCmd} ${replacement}`);
+    console.log(`[AutoSoul] 💖 Adicionado: "${replacement}" (cmd: ${wishCmd})`);
+
+    if (wishlistUpdateCallback) {
+      await wishlistUpdateCallback(config.username, char.name, replacement);
+    }
+
+    // Atualiza wishlist local para picks subsequentes neste ciclo
+    const wlParts = currentWishlist.split(",").map((c) => c.trim()).filter(Boolean);
+    const updated = wlParts.filter((c) => c.toLowerCase() !== char.name.toLowerCase());
+    updated.push(replacement);
+    currentWishlist = updated.join(", ");
+
+    await delay(1500);
+  }
+}
+
 export async function startSoulBot(username: string, config: SoulBotConfig) {
   await stopSoulBot(username);
 
-  if (!config.soulChannelId) {
-    console.warn(`[AutoSoul] Canal de monitoramento (5000 keys) não configurado para ${username}`);
-    return;
-  }
   if (!config.wishChannelId) {
-    console.warn(`[AutoSoul] Canal de wish/unwish não configurado para ${username}`);
+    console.warn(`[AutoSoul] Canal de wish não configurado para ${username}`);
     return;
   }
 
   const client = new Client({ checkUpdate: false });
-  activeSoulBots.set(username, client);
 
   client.on("ready", () => {
-    console.log(`[AutoSoul] Logado como ${client.user?.tag} — monitorando canal ${config.soulChannelId}`);
+    console.log(`[AutoSoul] Logado como ${client.user?.tag} — verificação a cada 2h para ${username}`);
+
+    // Primeira verificação após 30 segundos (tempo para o cliente estabilizar)
+    const firstCheck = setTimeout(() => {
+      runSoulCheck(client, config).catch((e) =>
+        console.error(`[AutoSoul] Erro na verificação: ${e?.message}`)
+      );
+    }, 30_000);
+
+    // Verificações a cada 2 horas
+    const interval = setInterval(() => {
+      runSoulCheck(client, config).catch((e) =>
+        console.error(`[AutoSoul] Erro na verificação: ${e?.message}`)
+      );
+    }, SOUL_CHECK_INTERVAL);
+
+    activeSoulBots.set(username, { client, timer: interval });
+
+    // Limpa o firstCheck quando o intervalo já existe
+    (client as any)._soulFirstCheck = firstCheck;
   });
 
-  client.on("messageCreate", async (message) => {
-    try {
-      if (message.channel.id !== config.soulChannelId) return;
-      if (!message.author.bot) return;
-
-      const embedsRaw = message.embeds.map((e: any) => ({
-        title: e.title ?? "",
-        description: e.description ?? "",
-        footer: { text: e.footer?.text ?? "" },
-      }));
-
-      const charName = parseCharNameFrom5000(message.content ?? "", embedsRaw);
-      if (!charName) return;
-
-      console.log(`[AutoSoul] 🔑 "${charName}" atingiu 5000 keys para ${username}!`);
-
-      const unwishCmd = getUnwishCommand(config.giroCommand);
-      await delay(1500);
-      await sendDiscordMessage(config.token, config.wishChannelId, `${unwishCmd} ${charName}`);
-      console.log(`[AutoSoul] 💔 Removido da wish: "${charName}" (cmd: ${unwishCmd})`);
-
-      await delay(2000);
-
-      const replacement = pickReplacement(config.currentWishlist, config.soulWishlist);
-      if (!replacement) {
-        console.warn(`[AutoSoul] Nenhum personagem substituto disponível para ${username}`);
-        if (wishlistUpdateCallback) {
-          await wishlistUpdateCallback(username, charName, null);
-        }
-        return;
-      }
-
-      const wishCmd = getWishCommand(config.giroCommand);
-      await sendDiscordMessage(config.token, config.wishChannelId, `${wishCmd} ${replacement}`);
-      console.log(`[AutoSoul] 💖 Adicionado à wish: "${replacement}" (cmd: ${wishCmd})`);
-
-      if (wishlistUpdateCallback) {
-        await wishlistUpdateCallback(username, charName, replacement);
-      }
-    } catch (e: any) {
-      console.error(`[AutoSoul] Erro no handler: ${e?.message}`);
-    }
-  });
+  activeSoulBots.set(username, { client, timer: null });
 
   try {
     await client.login(config.token);
@@ -180,14 +252,16 @@ export async function startSoulBot(username: string, config: SoulBotConfig) {
 }
 
 export async function stopSoulBot(username: string) {
-  const client = activeSoulBots.get(username);
-  if (client) {
-    try { client.destroy(); } catch {}
+  const entry = activeSoulBots.get(username);
+  if (entry) {
+    if (entry.timer) clearInterval(entry.timer);
+    if ((entry.client as any)._soulFirstCheck) clearTimeout((entry.client as any)._soulFirstCheck);
+    try { entry.client.destroy(); } catch {}
     activeSoulBots.delete(username);
     console.log(`[AutoSoul] Parado para ${username}`);
   }
 }
 
-export function updateSoulBotConfig(username: string, patch: Partial<Pick<SoulBotConfig, "currentWishlist" | "soulWishlist" | "giroChannelIds" | "giroCommand">>) {
-  console.log(`[AutoSoul] Config atualizada para ${username}`, patch);
+export function updateSoulBotConfig(_username: string, _patch: Partial<Pick<SoulBotConfig, "currentWishlist" | "soulWishlist" | "wishChannelId" | "giroCommand">>) {
+  // Config é lida do DB a cada ciclo via callback — sem estado interno a atualizar
 }
