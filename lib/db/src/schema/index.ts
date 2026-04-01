@@ -39,6 +39,7 @@ export const userBotSettingsTable = pgTable("user_bot_settings", {
   channelAutoSoul: text("channel_auto_soul").notNull().default(""),
   channelAutoSoulWish: text("channel_auto_soul_wish").notNull().default(""),
   autoSoulWishlist: text("auto_soul_wishlist").notNull().default(""),
+  soulKeysThreshold: integer("soul_keys_threshold").notNull().default(5000),
 });
 
 export type UserBotSettings = typeof userBotSettingsTable.$inferSelect;

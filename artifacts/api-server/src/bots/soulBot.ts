@@ -6,6 +6,7 @@ export interface SoulBotConfig {
   giroCommand: string;
   soulWishlist: string;
   currentWishlist: string;
+  soulKeysThreshold: number;
   username: string;
 }
 
@@ -160,51 +161,59 @@ async function runSoulCheck(client: Client, config: SoulBotConfig) {
     return;
   }
 
+  const threshold = config.soulKeysThreshold ?? 5000;
   const chars = parseWlyResponse(rawResponse);
-  const over5000 = chars.filter((c) => c.soulkeys >= 5000);
+  const overThreshold = chars.filter((c) => c.soulkeys >= threshold);
 
-  if (over5000.length === 0) {
-    console.log(`[AutoSoul] ✅ Nenhum personagem com 5000+ soulkeys para ${config.username}`);
+  if (overThreshold.length === 0) {
+    console.log(`[AutoSoul] ✅ Nenhum personagem com ${threshold.toLocaleString()}+ soulkeys para ${config.username}`);
     return;
   }
 
-  console.log(`[AutoSoul] ⚠️ ${over5000.length} personagem(ns) com 5000+ soulkeys para ${config.username}: ${over5000.map((c) => `"${c.name}" (${c.soulkeys.toLocaleString()})`).join(", ")}`);
+  console.log(`[AutoSoul] ⚠️ ${overThreshold.length} personagem(ns) acima de ${threshold.toLocaleString()} soulkeys para ${config.username}: ${overThreshold.map((c) => `"${c.name}" (${c.soulkeys.toLocaleString()})`).join(", ")}`);
 
-  // Wishlist atual (pode ser atualizada a cada iteração)
+  const unwishCmd = getUnwishCommand(config.giroCommand);
+  const wishCmd = getWishCommand(config.giroCommand);
+
+  // Remove todos de uma vez: $wr char1 char2 char3 ...
+  const batchRemove = `${unwishCmd} ${overThreshold.map((c) => c.name).join(" ")}`;
+  await delay(1000);
+  await sendDiscordMessage(config.token, config.wishChannelId, batchRemove);
+  console.log(`[AutoSoul] 💔 Removidos (lote): ${overThreshold.map((c) => `"${c.name}"`).join(", ")}`);
+
+  await delay(2000);
+
+  // Adiciona substitutos individualmente ($fwl suporta 1 por vez)
   let currentWishlist = config.currentWishlist;
+  // Remove os personagens excluídos da wishlist local antes de buscar substitutos
+  for (const char of overThreshold) {
+    const wlParts = currentWishlist.split(",").map((c) => c.trim()).filter(Boolean);
+    currentWishlist = wlParts.filter((c) => c.toLowerCase() !== char.name.toLowerCase()).join(", ");
+  }
 
-  for (const char of over5000) {
-    const unwishCmd = getUnwishCommand(config.giroCommand);
-    await delay(1500);
-    await sendDiscordMessage(config.token, config.wishChannelId, `${unwishCmd} ${char.name}`);
-    console.log(`[AutoSoul] 💔 Removido: "${char.name}" (${char.soulkeys.toLocaleString()} soulkeys)`);
-
-    await delay(2000);
-
+  for (const char of overThreshold) {
     const replacement = pickReplacement(currentWishlist, config.soulWishlist);
     if (!replacement) {
-      console.warn(`[AutoSoul] Sem substitutos disponíveis para ${config.username}`);
+      console.warn(`[AutoSoul] Sem substitutos disponíveis para "${char.name}" (${config.username})`);
       if (wishlistUpdateCallback) {
         await wishlistUpdateCallback(config.username, char.name, null);
       }
       continue;
     }
 
-    const wishCmd = getWishCommand(config.giroCommand);
     await sendDiscordMessage(config.token, config.wishChannelId, `${wishCmd} ${replacement}`);
-    console.log(`[AutoSoul] 💖 Adicionado: "${replacement}" (cmd: ${wishCmd})`);
+    console.log(`[AutoSoul] 💖 Adicionado: "${replacement}" no lugar de "${char.name}"`);
 
     if (wishlistUpdateCallback) {
       await wishlistUpdateCallback(config.username, char.name, replacement);
     }
 
-    // Atualiza wishlist local para picks subsequentes neste ciclo
+    // Inclui o substituto na wishlist local para evitar duplicatas no mesmo ciclo
     const wlParts = currentWishlist.split(",").map((c) => c.trim()).filter(Boolean);
-    const updated = wlParts.filter((c) => c.toLowerCase() !== char.name.toLowerCase());
-    updated.push(replacement);
-    currentWishlist = updated.join(", ");
+    wlParts.push(replacement);
+    currentWishlist = wlParts.join(", ");
 
-    await delay(1500);
+    await delay(1200);
   }
 }
 

@@ -34,6 +34,7 @@ interface BotSettings {
   autoDk: boolean;
   kakeraTypes: string;
   autoSoulWishlist: string;
+  soulKeysThreshold: number;
   channels: BotChannels;
 }
 
@@ -86,6 +87,7 @@ async function getDbSettings(username: string): Promise<BotSettings> {
       klDelayArlp: 1500, klDelayReenvio: 1500, wishlist: "", autoDk: true,
       kakeraTypes: "kakera,kakeraY,kakeraO,kakeraR,kakeraW,kakeraP,kakeraB,kakeraT,kakeraG,kakeraL",
       autoSoulWishlist: "",
+      soulKeysThreshold: 5000,
       channels: { autoClaim: "", autoGiro: "", autoKL: "", autoReact: "", autoSphere: "", autoSoul: "", autoSoulWish: "" },
     };
   }
@@ -100,6 +102,7 @@ async function getDbSettings(username: string): Promise<BotSettings> {
     autoDk: s.autoDk,
     kakeraTypes: s.kakeraTypes,
     autoSoulWishlist: s.autoSoulWishlist,
+    soulKeysThreshold: s.soulKeysThreshold,
     channels: {
       autoClaim: s.channelAutoClaim,
       autoGiro: s.channelAutoGiro,
@@ -252,6 +255,7 @@ async function startBot(username: string, botName: BotName) {
       wishChannelId: settings.channels.autoSoulWish,
       giroCommand: settings.giroCommand,
       soulWishlist: settings.autoSoulWishlist,
+      soulKeysThreshold: settings.soulKeysThreshold,
       currentWishlist: settings.wishlist,
       username,
     });
@@ -378,6 +382,7 @@ router.put("/bots/settings", async (req, res) => {
   if (body.autoDk !== undefined) update.autoDk = body.autoDk;
   if (body.kakeraTypes !== undefined) update.kakeraTypes = body.kakeraTypes;
   if (body.autoSoulWishlist !== undefined) update.autoSoulWishlist = body.autoSoulWishlist;
+  if (body.soulKeysThreshold !== undefined) update.soulKeysThreshold = Number(body.soulKeysThreshold);
   if (body.channels) {
     const ch = { ...current.channels, ...body.channels };
     update.channelAutoClaim = ch.autoClaim;

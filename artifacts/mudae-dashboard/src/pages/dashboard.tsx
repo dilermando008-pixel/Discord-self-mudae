@@ -51,7 +51,7 @@ const BOTS: {
   { id: "autoKL", label: "Auto KL", icon: Zap, color: "text-yellow-400", glow: "shadow-[0_0_18px_rgba(250,204,21,0.4)]", description: "Envia $y e $kl automaticamente nos canais" },
   { id: "autoReact", label: "Kakera Chaos", icon: Heart, color: "text-pink-400", glow: "shadow-[0_0_18px_rgba(244,114,182,0.4)]", description: "Auto Kakera Chaos + $dk diário automático" },
   { id: "autoSphere", label: "Auto Sphere", icon: Gem, color: "text-emerald-400", glow: "shadow-[0_0_18px_rgba(52,211,153,0.4)]", description: "Clica em qualquer Ourosfera automaticamente" },
-  { id: "autoSoul", label: "Auto Soul", icon: Star, color: "text-amber-400", glow: "shadow-[0_0_18px_rgba(251,191,36,0.4)]", description: "Substitui personagens com 5000 keys na wish automaticamente" },
+  { id: "autoSoul", label: "Auto Soul", icon: Star, color: "text-amber-400", glow: "shadow-[0_0_18px_rgba(251,191,36,0.4)]", description: "Substitui personagens acima do limite de soulkeys configurado automaticamente" },
 ];
 
 export default function Dashboard() {
@@ -170,6 +170,7 @@ function BotCard({ bot, isActive, isLoading, settings, isSettingsLoading, queryC
   const [localChannels, setLocalChannels] = useState({ autoClaim: "", autoGiro: "", autoKL: "", autoReact: "", autoSphere: "", autoSoul: "", autoSoulWish: "" });
   const [localKakeraTypes, setLocalKakeraTypes] = useState<string[]>(ALL_KAKERA_TYPES.map(k => k.id));
   const [localSoulWishlist, setLocalSoulWishlist] = useState("");
+  const [localSoulThreshold, setLocalSoulThreshold] = useState("5000");
 
   useEffect(() => {
     if (settings) {
@@ -182,6 +183,7 @@ function BotCard({ bot, isActive, isLoading, settings, isSettingsLoading, queryC
       setLocalWl(settings.wishlist ?? "");
       setLocalDk(settings.autoDk ?? true);
       setLocalSoulWishlist(settings.autoSoulWishlist ?? "");
+      setLocalSoulThreshold(String(settings.soulKeysThreshold ?? 5000));
       if (settings.channels) setLocalChannels({ autoClaim: "", autoGiro: "", autoKL: "", autoReact: "", autoSphere: "", autoSoul: "", autoSoulWish: "", ...settings.channels });
       if (settings.kakeraTypes) {
         setLocalKakeraTypes(settings.kakeraTypes.split(",").map((k: string) => k.trim()).filter(Boolean));
@@ -413,6 +415,27 @@ function BotCard({ bot, isActive, isLoading, settings, isSettingsLoading, queryC
                       <p className="text-[11px] text-muted-foreground">Canal onde serão enviados os comandos <span className="font-mono text-amber-300">$wr</span> e <span className="font-mono text-amber-300">$fwl</span> (pode ser diferente do canal de monitoramento acima)</p>
                     </div>
 
+                    {/* Threshold de soulkeys */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
+                        <Star className="w-3.5 h-3.5" /> Limite de soulkeys para trocar
+                      </label>
+                      <div className="flex gap-2">
+                        <Input
+                          type="number"
+                          value={localSoulThreshold}
+                          onChange={(e) => setLocalSoulThreshold(e.target.value)}
+                          className="font-mono text-sm h-8"
+                          placeholder="5000"
+                          min={1}
+                        />
+                        <Button size="sm" className="h-8 px-3" onClick={() => save({ soulKeysThreshold: Number(localSoulThreshold) })} disabled={isSaving}>
+                          {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                        </Button>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">Personagens com soulkeys <strong>≥ este valor</strong> serão removidos e substituídos</p>
+                    </div>
+
                     {/* Lista de personagens substitutos */}
                     <div className="space-y-1.5">
                       <label className="text-xs uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
@@ -429,7 +452,7 @@ function BotCard({ bot, isActive, isLoading, settings, isSettingsLoading, queryC
                           {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                         </Button>
                       </div>
-                      <p className="text-[11px] text-muted-foreground">Quando um personagem atingir 5000 keys, o bot adicionará o próximo desta lista que ainda não estiver na wish</p>
+                      <p className="text-[11px] text-muted-foreground">Quando um personagem atingir o limite configurado, o bot adicionará o próximo desta lista que ainda não estiver na wish</p>
                     </div>
                   </div>
                 )}
