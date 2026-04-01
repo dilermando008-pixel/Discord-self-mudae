@@ -72,10 +72,10 @@ export default function Dashboard() {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-4xl font-display font-bold neon-text uppercase tracking-wider">Painel de Controle</h1>
+          <h1 className="text-4xl font-title font-bold sao-title uppercase tracking-[0.15em]">Control System</h1>
           <p className="text-muted-foreground mt-1 font-mono text-sm">
-            Olá, <span className="text-primary font-bold">{username}</span>
-            {isAdmin && <span className="ml-2 text-accent text-xs uppercase tracking-widest">[Admin]</span>}
+            Bem-vindo, <span className="text-primary font-bold">{username}</span>
+            {isAdmin && <span className="ml-2 text-accent text-xs font-display uppercase tracking-widest">[Admin]</span>}
           </p>
         </div>
         <div className="flex items-center gap-3">
