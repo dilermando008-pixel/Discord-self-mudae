@@ -304,11 +304,19 @@ setSoulBotWishlistCallback(async (username, removedChar, addedChar) => {
     if (addedChar) updated.push(addedChar);
     const newWishlist = updated.join(", ");
 
+    // Remove o substituto usado do pool autoSoulWishlist
+    const dbUpdate: Record<string, string> = { wishlist: newWishlist };
+    if (addedChar) {
+      const poolParts = s.autoSoulWishlist.split(",").map((c: string) => c.trim()).filter(Boolean);
+      const newPool = poolParts.filter((c: string) => c.toLowerCase() !== addedChar.toLowerCase()).join(", ");
+      dbUpdate.autoSoulWishlist = newPool;
+    }
+
     await db.update(userBotSettingsTable)
-      .set({ wishlist: newWishlist })
+      .set(dbUpdate)
       .where(eq(userBotSettingsTable.username, username));
 
-    console.log(`[AutoSoul] Wishlist de ${username} atualizada: -"${removedChar}" ${addedChar ? `+"${addedChar}"` : ""}`);
+    console.log(`[AutoSoul] Wishlist de ${username} atualizada: -"${removedChar}" ${addedChar ? `+"${addedChar}"` : ""}${addedChar ? ` | Pool: -"${addedChar}"` : ""}`);
 
     // Atualiza o ClaimReactBot com a nova wishlist
     const status = await getDbStatus(username);

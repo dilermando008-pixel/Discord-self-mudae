@@ -220,37 +220,54 @@ async function runSoulCheck(client: Client, config: SoulBotConfig) {
 
   await delay(2000);
 
-  // Adiciona substitutos individualmente ($fwl suporta 1 por vez)
+  // Prepara wishlist local sem os personagens removidos
   let currentWishlist = config.currentWishlist;
-  // Remove os personagens excluídos da wishlist local antes de buscar substitutos
   for (const char of overThreshold) {
     const wlParts = currentWishlist.split(",").map((c) => c.trim()).filter(Boolean);
     currentWishlist = wlParts.filter((c) => c.toLowerCase() !== char.name.toLowerCase()).join(", ");
   }
 
+  // Pool de substitutos local (para não reusar no mesmo ciclo)
+  let localSoulPool = config.soulWishlist;
+
+  // Coleta todos os substitutos disponíveis antes de enviar qualquer comando
+  const pairs: Array<{ removed: string; added: string | null }> = [];
   for (const char of overThreshold) {
-    const replacement = pickReplacement(currentWishlist, config.soulWishlist);
-    if (!replacement) {
+    const replacement = pickReplacement(currentWishlist, localSoulPool);
+    pairs.push({ removed: char.name, added: replacement });
+
+    if (replacement) {
+      // Marca como usado no pool local
+      const poolParts = localSoulPool.split(",").map((c) => c.trim()).filter(Boolean);
+      localSoulPool = poolParts.filter((c) => c.toLowerCase() !== replacement.toLowerCase()).join(", ");
+      // Adiciona à wishlist local
+      const wlParts = currentWishlist.split(",").map((c) => c.trim()).filter(Boolean);
+      wlParts.push(replacement);
+      currentWishlist = wlParts.join(", ");
+    } else {
       console.warn(`[AutoSoul] Sem substitutos disponíveis para "${char.name}" (${config.username})`);
-      if (wishlistUpdateCallback) {
-        await wishlistUpdateCallback(config.username, char.name, null);
-      }
-      continue;
     }
+  }
 
-    await sendDiscordMessage(config.token, config.wishChannelId, `${wishCmd} ${replacement}`);
-    console.log(`[AutoSoul] 💖 Adicionado: "${replacement}" no lugar de "${char.name}"`);
+  const toAdd = pairs.filter((p) => p.added !== null).map((p) => p.added!);
 
+  // Envia $fwl em lote: $fwl char1 $char2 $char3 ...
+  if (toAdd.length > 0) {
+    const batchFwl = `${wishCmd} ${toAdd.map((c, i) => (i === 0 ? c : `$${c}`)).join(" ")}`;
+    await sendDiscordMessage(config.token, config.wishChannelId, batchFwl);
+    console.log(`[AutoSoul] 💖 Adicionados (lote): ${toAdd.map((c) => `"${c}"`).join(", ")}`);
+
+    // Aguarda 1s e confirma com Y
+    await delay(1000);
+    await sendDiscordMessage(config.token, config.wishChannelId, "Y");
+    console.log(`[AutoSoul] ✅ Confirmação "Y" enviada para $fwl`);
+  }
+
+  // Atualiza DB para cada par (main wishlist + remove substituto do pool)
+  for (const { removed, added } of pairs) {
     if (wishlistUpdateCallback) {
-      await wishlistUpdateCallback(config.username, char.name, replacement);
+      await wishlistUpdateCallback(config.username, removed, added);
     }
-
-    // Inclui o substituto na wishlist local para evitar duplicatas no mesmo ciclo
-    const wlParts = currentWishlist.split(",").map((c) => c.trim()).filter(Boolean);
-    wlParts.push(replacement);
-    currentWishlist = wlParts.join(", ");
-
-    await delay(1200);
   }
 }
 
