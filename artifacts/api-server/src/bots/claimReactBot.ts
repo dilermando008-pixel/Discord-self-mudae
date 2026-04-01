@@ -468,42 +468,34 @@ export class ClaimReactBot {
                 const botsLine = result.activeBotNames.join("  •  ") || "Nenhum";
 
                 const _ = "\u001b";
-                const R   = `${_}[0m`;
-                const B   = `${_}[1m`;
-                const DIM = `${_}[2m`;
+                const R    = `${_}[0m`;
+                const B    = `${_}[1m`;
+                const RED  = `${_}[1;31m`;
                 const CYAN = `${_}[36m`;
                 const YEL  = `${_}[33m`;
                 const WHT  = `${_}[37m`;
-                const GRY  = `${_}[90m`;
                 const MAG  = `${_}[35m`;
-                const GRN  = `${_}[32m`;
                 const pingColor = pingMs < 80
                   ? `${_}[32m`
                   : pingMs < 150
                   ? `${_}[33m`
                   : `${_}[31m`;
 
-                const SEP = `${DIM}${GRY}${"─".repeat(40)}${R}`;
-
+                const W = "═".repeat(47);
                 const ansiBlock = [
-                  "",
-                  `   ${B}${CYAN}✨  ${userName}${R}`,
-                  "",
-                  SEP,
-                  `   ${B}${YEL}⚡  AUTO GIRO  ·  ONLINE${R}`,
-                  SEP,
-                  "",
-                  `   ${GRY}💻  Perfil  ${R}  ${WHT}${userName}${R}`,
-                  `   ${GRY}🆔  ID      ${R}  ${WHT}${userId}${R}`,
-                  `   ${GRY}📡  Ping    ${R}  ${B}${pingColor}${pingMs} ms${R}`,
-                  `   ${GRY}📢  Canal   ${R}  ${CYAN}${channelId}${R}`,
-                  "",
-                  SEP,
-                  `   ${B}${MAG}🤖  Bots Ativos${R}`,
-                  SEP,
-                  "",
-                  `   ${GRN}→  ${R}${MAG}${botsLine}${R}`,
-                  "",
+                  `${RED}╔${W}╗${R}`,
+                  `${RED}║${R}`,
+                  `${RED}║${R}      ${B}${CYAN}⚡   A U T O   G I R O   —   O N L I N E${R}`,
+                  `${RED}║${R}`,
+                  `${RED}╠${W}╣${R}`,
+                  `${RED}║${R}`,
+                  `${RED}║${R}   ${B}${YEL}◈  PERFIL   ${R}${WHT}${userName}${R}`,
+                  `${RED}║${R}   ${B}${YEL}◈  ID       ${R}${WHT}${userId}${R}`,
+                  `${RED}║${R}   ${B}${YEL}◈  PING     ${R}${B}${pingColor}${pingMs} ms${R}`,
+                  `${RED}║${R}   ${B}${YEL}◈  CANAL    ${R}${CYAN}${channelId}${R}`,
+                  `${RED}║${R}   ${B}${YEL}◈  BOTS     ${R}${MAG}${botsLine}${R}`,
+                  `${RED}║${R}`,
+                  `${RED}╚${W}╝${R}`,
                 ].join("\n");
 
                 const codeBlock = "```ansi\n" + ansiBlock + "\n```";
