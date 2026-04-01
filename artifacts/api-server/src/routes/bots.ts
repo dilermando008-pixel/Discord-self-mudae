@@ -199,22 +199,40 @@ async function syncClaimReactBot(username: string) {
   let onAdminCommand: ((cmd: "start" | "stop", targetUsername?: string) => Promise<{ text: string; activeBotNames: string[] }>) | undefined;
   const userRows = await db.select().from(usersTable).where(eq(usersTable.username, username));
   if (userRows[0]?.isAdmin) {
-    const allBotDisplayNames = ["Auto Claim", "Auto Giro", "Auto KL", "Auto React", "Auto Sphere", "Auto Soul"];
     onAdminCommand = async (cmd, targetUser) => {
       if (cmd === "start") {
-        if (targetUser) {
-          await startAllBotsForUser(targetUser);
-          return { text: `✅ Bots **iniciados** para \`${targetUser}\`!`, activeBotNames: allBotDisplayNames };
+        const targets = targetUser
+          ? [targetUser]
+          : (await db.select().from(usersTable)).map((u) => u.username);
+        for (const uname of targets) {
+          try {
+            await ensureUserRows(uname);
+            const st = await getDbStatus(uname);
+            st.autoGiro = true;
+            await saveDbStatus(uname, st);
+            await startBot(uname, "autoGiro");
+          } catch (e: any) {
+            console.error(`[AdminController] Erro ao iniciar autoGiro para ${uname}: ${e?.message}`);
+          }
         }
-        await startAllBotsForAllUsers();
-        return { text: `✅ Todos os bots **iniciados** para todas as contas!`, activeBotNames: allBotDisplayNames };
+        const who = targetUser ? `\`${targetUser}\`` : "todas as contas";
+        return { text: `✅ **Auto Giro iniciado** para ${who}!`, activeBotNames: ["Auto Giro"] };
       } else {
-        if (targetUser) {
-          await stopAllBotsForUser(targetUser);
-          return { text: `🛑 Bots **parados** para \`${targetUser}\`!`, activeBotNames: [] };
+        const targets = targetUser
+          ? [targetUser]
+          : (await db.select().from(usersTable)).map((u) => u.username);
+        for (const uname of targets) {
+          try {
+            const st = await getDbStatus(uname);
+            st.autoGiro = false;
+            await saveDbStatus(uname, st);
+            await stopBot(uname, "autoGiro");
+          } catch (e: any) {
+            console.error(`[AdminController] Erro ao parar autoGiro para ${uname}: ${e?.message}`);
+          }
         }
-        await stopAllBotsForAllUsers();
-        return { text: `🛑 Todos os bots **parados** para todas as contas!`, activeBotNames: [] };
+        const who = targetUser ? `\`${targetUser}\`` : "todas as contas";
+        return { text: `🛑 **Auto Giro parado** para ${who}!`, activeBotNames: [] };
       }
     };
     console.log(`[AdminController] Comandos !c / !pr habilitados para admin "${username}"`);
