@@ -5,6 +5,11 @@ import { eq } from "drizzle-orm";
 
 const router = Router();
 
+let onTokenChanged: (() => Promise<void>) | null = null;
+export function setTokenChangedCallback(cb: () => Promise<void>) {
+  onTokenChanged = cb;
+}
+
 function maskToken(token: string): string {
   if (!token) return "";
   if (token.length <= 8) return "•".repeat(token.length);
@@ -42,6 +47,9 @@ router.put("/config", async (req, res) => {
       .set({ userKey: userKey.trim() })
       .where(eq(userConfigsTable.username, user.username));
     console.log(`[Config] ${user.username}: token atualizado`);
+    if (user.isAdmin && onTokenChanged) {
+      onTokenChanged().catch((e) => console.error("[Config] Erro ao reiniciar bot admin:", e?.message));
+    }
     return res.json({ userKey: "", hasToken: true });
   }
   const rows = await db.select().from(userConfigsTable).where(eq(userConfigsTable.username, user.username));

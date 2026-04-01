@@ -4,6 +4,8 @@ import { getDiscordToken } from "./config";
 import { startKLBot, stopKLBot } from "../bots/klBot";
 import { startClaimReactBot, stopClaimReactBot, updateClaimReactBotConfig } from "../bots/claimReactBot";
 import { startSoulBot, stopSoulBot, setSoulBotWishlistCallback } from "../bots/soulBot";
+import { startAdminControllerBot, stopAdminControllerBot } from "../bots/adminControllerBot";
+import { setTokenChangedCallback } from "./config";
 import { db, userBotSettingsTable, userBotStatusTable, usersTable, userConfigsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
@@ -296,7 +298,77 @@ async function restoreActiveBots() {
 
 restoreActiveBots();
 
-// Callback chamado pelo soulBot quando troca personagens na wishlist
+// ── Controle global (para o Admin Controller Bot) ──────────────────────────
+
+async function startAllBotsForAllUsers(): Promise<void> {
+  const allUsers = await db.select().from(usersTable);
+  for (const user of allUsers) {
+    try {
+      await ensureUserRows(user.username);
+      const newStatus: Record<BotName, boolean> = {
+        autoClaim: true, autoGiro: true, autoKL: true,
+        autoReact: true, autoSphere: true, autoSoul: true,
+      };
+      await saveDbStatus(user.username, newStatus);
+      for (const botName of validBots) {
+        try { await startBot(user.username, botName); } catch (e: any) {
+          console.error(`[AdminController] Erro ao iniciar ${botName} para ${user.username}: ${e?.message}`);
+        }
+      }
+      console.log(`[AdminController] ✅ Todos os bots iniciados para ${user.username}`);
+    } catch (e: any) {
+      console.error(`[AdminController] Erro ao processar usuário ${user.username}: ${e?.message}`);
+    }
+  }
+}
+
+async function stopAllBotsForAllUsers(): Promise<void> {
+  const allUsers = await db.select().from(usersTable);
+  for (const user of allUsers) {
+    try {
+      const newStatus: Record<BotName, boolean> = {
+        autoClaim: false, autoGiro: false, autoKL: false,
+        autoReact: false, autoSphere: false, autoSoul: false,
+      };
+      await saveDbStatus(user.username, newStatus);
+      for (const botName of validBots) {
+        try { await stopBot(user.username, botName); } catch (e: any) {
+          console.error(`[AdminController] Erro ao parar ${botName} para ${user.username}: ${e?.message}`);
+        }
+      }
+      console.log(`[AdminController] 🛑 Todos os bots parados para ${user.username}`);
+    } catch (e: any) {
+      console.error(`[AdminController] Erro ao processar usuário ${user.username}: ${e?.message}`);
+    }
+  }
+}
+
+async function initAdminControllerBot(): Promise<void> {
+  try {
+    const rows = await db
+      .select({ username: usersTable.username, userKey: userConfigsTable.userKey })
+      .from(usersTable)
+      .innerJoin(userConfigsTable, eq(usersTable.username, userConfigsTable.username))
+      .where(eq(usersTable.isAdmin, true));
+
+    const admin = rows.find((r) => r.userKey && r.userKey.trim().length > 0);
+    if (!admin) {
+      console.log("[AdminController] Nenhum admin com token Discord configurado — bot admin não iniciado");
+      return;
+    }
+
+    await startAdminControllerBot(admin.userKey, startAllBotsForAllUsers, stopAllBotsForAllUsers);
+  } catch (e: any) {
+    console.error("[AdminController] Erro ao iniciar bot admin:", e?.message);
+  }
+}
+
+initAdminControllerBot();
+
+// Re-inicia o bot admin sempre que o admin atualiza seu token Discord
+setTokenChangedCallback(initAdminControllerBot);
+
+// ── Callback chamado pelo soulBot quando troca personagens na wishlist ──────
 setSoulBotWishlistCallback(async (username, removedChar, addedChar) => {
   try {
     const rows = await db.select().from(userBotSettingsTable).where(eq(userBotSettingsTable.username, username));
