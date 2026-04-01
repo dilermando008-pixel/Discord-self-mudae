@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   Pickaxe, RotateCw, Zap, Heart, Settings2, Server, Cpu,
   Save, Loader2, Plus, Trash2, ChevronDown, ChevronUp,
-  Clock, List, Sparkles, ShieldCheck, User, LogOut, Hash, Terminal, KeyRound, Gem, Star,
+  Clock, List, Sparkles, ShieldCheck, Shield, User, LogOut, Hash, Terminal, KeyRound, Gem, Star,
 } from "lucide-react";
 import {
   useGetBotStatus, getGetBotStatusQueryKey,
@@ -171,6 +171,7 @@ function BotCard({ bot, isActive, isLoading, settings, isSettingsLoading, queryC
   const [localKakeraTypes, setLocalKakeraTypes] = useState<string[]>(ALL_KAKERA_TYPES.map(k => k.id));
   const [localSoulWishlist, setLocalSoulWishlist] = useState("");
   const [localSoulThreshold, setLocalSoulThreshold] = useState("5000");
+  const [localSoulBlacklist, setLocalSoulBlacklist] = useState("");
 
   useEffect(() => {
     if (settings) {
@@ -184,6 +185,7 @@ function BotCard({ bot, isActive, isLoading, settings, isSettingsLoading, queryC
       setLocalDk(settings.autoDk ?? true);
       setLocalSoulWishlist(settings.autoSoulWishlist ?? "");
       setLocalSoulThreshold(String(settings.soulKeysThreshold ?? 5000));
+      setLocalSoulBlacklist(settings.soulKeysBlacklist ?? "");
       if (settings.channels) setLocalChannels({ autoClaim: "", autoGiro: "", autoKL: "", autoReact: "", autoSphere: "", autoSoul: "", autoSoulWish: "", ...settings.channels });
       if (settings.kakeraTypes) {
         setLocalKakeraTypes(settings.kakeraTypes.split(",").map((k: string) => k.trim()).filter(Boolean));
@@ -453,6 +455,25 @@ function BotCard({ bot, isActive, isLoading, settings, isSettingsLoading, queryC
                         </Button>
                       </div>
                       <p className="text-[11px] text-muted-foreground">Quando um personagem atingir o limite configurado, o bot adicionará o próximo desta lista que ainda não estiver na wish</p>
+                    </div>
+
+                    {/* Blacklist — personagens protegidos */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
+                        <Shield className="w-3.5 h-3.5" /> Personagens protegidos (não remover)
+                      </label>
+                      <div className="flex gap-2">
+                        <Input
+                          value={localSoulBlacklist}
+                          onChange={(e) => setLocalSoulBlacklist(e.target.value)}
+                          className="font-mono text-sm h-8"
+                          placeholder="personagem1, personagem2..."
+                        />
+                        <Button size="sm" className="h-8 px-3" onClick={() => save({ soulKeysBlacklist: localSoulBlacklist })} disabled={isSaving}>
+                          {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                        </Button>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">Personagens desta lista <strong>nunca serão removidos</strong>, mesmo que ultrapassem o limite de soulkeys</p>
                     </div>
                   </div>
                 )}

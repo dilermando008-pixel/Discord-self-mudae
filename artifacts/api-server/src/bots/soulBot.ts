@@ -7,6 +7,7 @@ export interface SoulBotConfig {
   soulWishlist: string;
   currentWishlist: string;
   soulKeysThreshold: number;
+  soulKeysBlacklist: string;
   username: string;
 }
 
@@ -192,12 +193,27 @@ async function runSoulCheck(client: Client, config: SoulBotConfig) {
   console.log(`[AutoSoul][debug] Raw response (primeiros 300 chars): ${rawResponse.slice(0, 300).replace(/\n/g, " | ")}`);
 
   const threshold = config.soulKeysThreshold ?? 5000;
+  const blacklist = (config.soulKeysBlacklist ?? "")
+    .split(",")
+    .map((c) => c.trim().toLowerCase())
+    .filter(Boolean);
+
   const chars = parseWlyResponse(rawResponse);
-  console.log(`[AutoSoul][debug] Personagens parseados: ${chars.length} — threshold: ${threshold.toLocaleString()}`);
-  const overThreshold = chars.filter((c) => c.soulkeys >= threshold);
+  console.log(`[AutoSoul][debug] Personagens parseados: ${chars.length} — threshold: ${threshold.toLocaleString()} — blacklist: [${blacklist.join(", ")}]`);
+
+  const overThreshold = chars.filter(
+    (c) => c.soulkeys >= threshold && !blacklist.includes(c.name.toLowerCase())
+  );
+
+  const skipped = chars.filter(
+    (c) => c.soulkeys >= threshold && blacklist.includes(c.name.toLowerCase())
+  );
+  if (skipped.length > 0) {
+    console.log(`[AutoSoul] 🛡️ Protegidos (blacklist): ${skipped.map((c) => `"${c.name}"`).join(", ")}`);
+  }
 
   if (overThreshold.length === 0) {
-    console.log(`[AutoSoul] ✅ Nenhum personagem com ${threshold.toLocaleString()}+ soulkeys para ${config.username}`);
+    console.log(`[AutoSoul] ✅ Nenhum personagem acima de ${threshold.toLocaleString()} soulkeys para ${config.username}`);
     return;
   }
 
