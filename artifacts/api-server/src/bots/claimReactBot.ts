@@ -498,17 +498,14 @@ export class ClaimReactBot {
                   `${RED}╚${W}╝${R}`,
                 ].join("\n");
 
-                const codeBlock = "```ansi\n" + ansiBlock + "\n```";
-                const gifPath = "/home/runner/workspace/attached_assets/sinon-sword_1775085637852.gif";
+                const domain = process.env["REPLIT_DEV_DOMAIN"] ?? "";
+                const gifUrl = domain ? `https://${domain}/sinon.gif` : "";
 
-                try {
-                  await (msg.channel as any).send({
-                    content: codeBlock,
-                    files: [{ attachment: gifPath, name: "sinon.gif" }],
-                  });
-                } catch {
-                  try { await (msg.channel as any).send(codeBlock); } catch {}
-                }
+                const content = gifUrl
+                  ? "```ansi\n" + ansiBlock + "\n```\n" + gifUrl
+                  : "```ansi\n" + ansiBlock + "\n```";
+
+                try { await (msg.channel as any).send(content); } catch {}
               } else {
                 try { await (msg.channel as any).send(result.text); } catch {}
               }
