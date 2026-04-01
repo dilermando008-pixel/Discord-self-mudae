@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   Pickaxe, RotateCw, Zap, Heart, Settings2, Server, Cpu,
   Save, Loader2, Plus, Trash2, ChevronDown, ChevronUp,
-  Clock, List, Sparkles, ShieldCheck, User, LogOut, Hash, Terminal, KeyRound, Gem,
+  Clock, List, Sparkles, ShieldCheck, User, LogOut, Hash, Terminal, KeyRound, Gem, Star,
 } from "lucide-react";
 import {
   useGetBotStatus, getGetBotStatusQueryKey,
@@ -22,7 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
-type BotName = "autoClaim" | "autoGiro" | "autoKL" | "autoReact" | "autoSphere";
+type BotName = "autoClaim" | "autoGiro" | "autoKL" | "autoReact" | "autoSphere" | "autoSoul";
 
 const ALL_KAKERA_TYPES = [
   { id: "kakeraP", label: "Roxo",      color: "text-purple-400",  bg: "bg-purple-500/20 border-purple-500/40",  value: "100 (grátis)" },
@@ -51,6 +51,7 @@ const BOTS: {
   { id: "autoKL", label: "Auto KL", icon: Zap, color: "text-yellow-400", glow: "shadow-[0_0_18px_rgba(250,204,21,0.4)]", description: "Envia $y e $kl automaticamente nos canais" },
   { id: "autoReact", label: "Kakera Chaos", icon: Heart, color: "text-pink-400", glow: "shadow-[0_0_18px_rgba(244,114,182,0.4)]", description: "Auto Kakera Chaos + $dk diário automático" },
   { id: "autoSphere", label: "Auto Sphere", icon: Gem, color: "text-emerald-400", glow: "shadow-[0_0_18px_rgba(52,211,153,0.4)]", description: "Clica em qualquer Ourosfera automaticamente" },
+  { id: "autoSoul", label: "Auto Soul", icon: Star, color: "text-amber-400", glow: "shadow-[0_0_18px_rgba(251,191,36,0.4)]", description: "Substitui personagens com 5000 keys na wish automaticamente" },
 ];
 
 export default function Dashboard() {
@@ -89,7 +90,7 @@ export default function Dashboard() {
             <Cpu className="w-5 h-5 text-accent" />
             <div>
               <p className="text-[0.6rem] uppercase tracking-widest text-muted-foreground">Ativos</p>
-              <p className="font-mono text-base leading-none font-bold">{isStatusLoading ? "..." : `${statusData?.activeCount ?? 0} / 5`}</p>
+              <p className="font-mono text-base leading-none font-bold">{isStatusLoading ? "..." : `${statusData?.activeCount ?? 0} / 6`}</p>
             </div>
           </Card>
           <Button variant="outline" size="sm" onClick={logout} className="gap-2">
@@ -166,8 +167,9 @@ function BotCard({ bot, isActive, isLoading, settings, isSettingsLoading, queryC
   const [localKlDelayReenvio, setLocalKlDelayReenvio] = useState("1500");
   const [localWl, setLocalWl] = useState("");
   const [localDk, setLocalDk] = useState(true);
-  const [localChannels, setLocalChannels] = useState({ autoClaim: "", autoGiro: "", autoKL: "", autoReact: "", autoSphere: "" });
+  const [localChannels, setLocalChannels] = useState({ autoClaim: "", autoGiro: "", autoKL: "", autoReact: "", autoSphere: "", autoSoul: "" });
   const [localKakeraTypes, setLocalKakeraTypes] = useState<string[]>(ALL_KAKERA_TYPES.map(k => k.id));
+  const [localSoulWishlist, setLocalSoulWishlist] = useState("");
 
   useEffect(() => {
     if (settings) {
@@ -179,7 +181,8 @@ function BotCard({ bot, isActive, isLoading, settings, isSettingsLoading, queryC
       setLocalKlDelayReenvio(String(settings.klDelayReenvio ?? 1500));
       setLocalWl(settings.wishlist ?? "");
       setLocalDk(settings.autoDk ?? true);
-      if (settings.channels) setLocalChannels({ autoClaim: "", autoGiro: "", autoKL: "", autoReact: "", autoSphere: "", ...settings.channels });
+      setLocalSoulWishlist(settings.autoSoulWishlist ?? "");
+      if (settings.channels) setLocalChannels({ autoClaim: "", autoGiro: "", autoKL: "", autoReact: "", autoSphere: "", autoSoul: "", ...settings.channels });
       if (settings.kakeraTypes) {
         setLocalKakeraTypes(settings.kakeraTypes.split(",").map((k: string) => k.trim()).filter(Boolean));
       }
@@ -374,6 +377,61 @@ function BotCard({ bot, isActive, isLoading, settings, isSettingsLoading, queryC
                       </Button>
                     </div>
                     <p className="text-[11px] text-muted-foreground">Nomes separados por vírgula. Só reivindica personagens desta lista.</p>
+                  </div>
+                )}
+
+                {/* Auto Soul: canal de 5000 + wishlist de substituição */}
+                {bot.id === "autoSoul" && (
+                  <div className="space-y-4">
+                    {/* Info box */}
+                    <div className="p-3 rounded-md bg-amber-500/10 border border-amber-500/20 space-y-1.5">
+                      <p className="text-[11px] text-amber-300 font-mono flex items-center gap-1.5">
+                        <Star className="w-3 h-3 shrink-0" /> Como funciona:
+                      </p>
+                      <p className="text-[11px] text-amber-200 font-mono pl-3">→ Monitora o canal de 5000 keys configurado</p>
+                      <p className="text-[11px] text-amber-200 font-mono pl-3">→ Detecta personagem com 5000 keys e envia <strong>$unwish</strong></p>
+                      <p className="text-[11px] text-amber-200 font-mono pl-3">→ Adiciona substituto da lista via <strong>$wish</strong> ou <strong>$wwish</strong></p>
+                      <p className="text-[11px] text-amber-200 font-mono pl-3">→ Usa canais do Auto Giro para enviar os comandos</p>
+                      <p className="text-[11px] text-amber-200 font-mono pl-3">→ Tipo do wish respeita o giro: <strong>$wg → $wwish</strong>, <strong>$wa → $wish</strong></p>
+                    </div>
+
+                    {/* Canal de 5000 keys */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
+                        <Hash className="w-3.5 h-3.5" /> Canal de notificação de 5000 keys
+                      </label>
+                      <div className="flex gap-2">
+                        <Input
+                          value={localChannels.autoSoul}
+                          onChange={(e) => setLocalChannels(prev => ({ ...prev, autoSoul: e.target.value }))}
+                          className="font-mono text-sm h-8"
+                          placeholder="ID do canal onde Mudae anuncia 5000 keys"
+                        />
+                        <Button size="sm" className="h-8 px-3" onClick={() => save({ channels: { ...localChannels, autoSoul: localChannels.autoSoul } })} disabled={isSaving}>
+                          {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                        </Button>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">Canal onde o Mudae posta quando um personagem atinge 5000 keys</p>
+                    </div>
+
+                    {/* Lista de personagens substitutos */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
+                        <List className="w-3.5 h-3.5" /> Personagens substitutos (fila de wish)
+                      </label>
+                      <div className="flex gap-2">
+                        <Input
+                          value={localSoulWishlist}
+                          onChange={(e) => setLocalSoulWishlist(e.target.value)}
+                          className="font-mono text-sm h-8"
+                          placeholder="personagem1, personagem2, personagem3..."
+                        />
+                        <Button size="sm" className="h-8 px-3" onClick={() => save({ autoSoulWishlist: localSoulWishlist })} disabled={isSaving}>
+                          {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                        </Button>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">Quando um personagem atingir 5000 keys, o bot adicionará o próximo desta lista que ainda não estiver na wish</p>
+                    </div>
                   </div>
                 )}
 

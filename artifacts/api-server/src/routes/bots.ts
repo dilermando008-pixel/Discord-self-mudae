@@ -3,14 +3,15 @@ import { getSessionUser } from "./auth";
 import { getDiscordToken } from "./config";
 import { startKLBot, stopKLBot } from "../bots/klBot";
 import { startClaimReactBot, stopClaimReactBot, updateClaimReactBotConfig } from "../bots/claimReactBot";
+import { startSoulBot, stopSoulBot, setSoulBotWishlistCallback } from "../bots/soulBot";
 import { db, userBotSettingsTable, userBotStatusTable, usersTable, userConfigsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
 const router = Router();
 const startTime = Date.now();
 
-type BotName = "autoClaim" | "autoGiro" | "autoKL" | "autoReact" | "autoSphere";
-const validBots: BotName[] = ["autoClaim", "autoGiro", "autoKL", "autoReact", "autoSphere"];
+type BotName = "autoClaim" | "autoGiro" | "autoKL" | "autoReact" | "autoSphere" | "autoSoul";
+const validBots: BotName[] = ["autoClaim", "autoGiro", "autoKL", "autoReact", "autoSphere", "autoSoul"];
 
 interface BotChannels {
   autoClaim: string;
@@ -18,6 +19,7 @@ interface BotChannels {
   autoKL: string;
   autoReact: string;
   autoSphere: string;
+  autoSoul: string;
 }
 
 interface BotSettings {
@@ -30,6 +32,7 @@ interface BotSettings {
   wishlist: string;
   autoDk: boolean;
   kakeraTypes: string;
+  autoSoulWishlist: string;
   channels: BotChannels;
 }
 
@@ -81,7 +84,8 @@ async function getDbSettings(username: string): Promise<BotSettings> {
       giroInterval: 40000, giroCommand: "$wa", klInterval: 65000, klNumber: 12000,
       klDelayArlp: 1500, klDelayReenvio: 1500, wishlist: "", autoDk: true,
       kakeraTypes: "kakera,kakeraY,kakeraO,kakeraR,kakeraW,kakeraP,kakeraB,kakeraT,kakeraG,kakeraL",
-      channels: { autoClaim: "", autoGiro: "", autoKL: "", autoReact: "", autoSphere: "" },
+      autoSoulWishlist: "",
+      channels: { autoClaim: "", autoGiro: "", autoKL: "", autoReact: "", autoSphere: "", autoSoul: "" },
     };
   }
   return {
@@ -94,12 +98,14 @@ async function getDbSettings(username: string): Promise<BotSettings> {
     wishlist: s.wishlist,
     autoDk: s.autoDk,
     kakeraTypes: s.kakeraTypes,
+    autoSoulWishlist: s.autoSoulWishlist,
     channels: {
       autoClaim: s.channelAutoClaim,
       autoGiro: s.channelAutoGiro,
       autoKL: s.channelAutoKL,
       autoReact: s.channelAutoReact,
       autoSphere: s.channelAutoSphere,
+      autoSoul: s.channelAutoSoul,
     },
   };
 }
@@ -107,8 +113,8 @@ async function getDbSettings(username: string): Promise<BotSettings> {
 async function getDbStatus(username: string): Promise<Record<BotName, boolean>> {
   const rows = await db.select().from(userBotStatusTable).where(eq(userBotStatusTable.username, username));
   const s = rows[0];
-  if (!s) return { autoClaim: false, autoGiro: false, autoKL: false, autoReact: false, autoSphere: false };
-  return { autoClaim: s.autoClaim, autoGiro: s.autoGiro, autoKL: s.autoKL, autoReact: s.autoReact, autoSphere: s.autoSphere };
+  if (!s) return { autoClaim: false, autoGiro: false, autoKL: false, autoReact: false, autoSphere: false, autoSoul: false };
+  return { autoClaim: s.autoClaim, autoGiro: s.autoGiro, autoKL: s.autoKL, autoReact: s.autoReact, autoSphere: s.autoSphere, autoSoul: s.autoSoul };
 }
 
 async function saveDbStatus(username: string, status: Record<BotName, boolean>) {
@@ -118,6 +124,7 @@ async function saveDbStatus(username: string, status: Record<BotName, boolean>) 
     autoKL: status.autoKL,
     autoReact: status.autoReact,
     autoSphere: status.autoSphere,
+    autoSoul: status.autoSoul,
   }).where(eq(userBotStatusTable.username, username));
 }
 
@@ -234,6 +241,22 @@ async function startBot(username: string, botName: BotName) {
   if (botName === "autoClaim" || botName === "autoReact" || botName === "autoSphere") {
     await syncClaimReactBot(username);
   }
+
+  if (botName === "autoSoul") {
+    const token = await getDiscordToken(username);
+    if (!token) { console.warn(`[AutoSoul] Token não configurado para ${username}`); return; }
+    const giroChannels = getChannels(settings.channels.autoGiro);
+    await startSoulBot(username, {
+      token,
+      soulChannelId: settings.channels.autoSoul,
+      giroChannelIds: giroChannels,
+      giroCommand: settings.giroCommand,
+      soulWishlist: settings.autoSoulWishlist,
+      currentWishlist: settings.wishlist,
+      username,
+    });
+    console.log(`[AutoSoul] Bot iniciado para ${username}`);
+  }
 }
 
 async function stopBot(username: string, botName: BotName) {
@@ -242,6 +265,7 @@ async function stopBot(username: string, botName: BotName) {
   if (botName === "autoClaim" || botName === "autoReact" || botName === "autoSphere") {
     await syncClaimReactBot(username);
   }
+  if (botName === "autoSoul") await stopSoulBot(username);
 }
 
 async function restoreActiveBots() {
@@ -263,6 +287,34 @@ async function restoreActiveBots() {
 }
 
 restoreActiveBots();
+
+// Callback chamado pelo soulBot quando troca personagens na wishlist
+setSoulBotWishlistCallback(async (username, removedChar, addedChar) => {
+  try {
+    const rows = await db.select().from(userBotSettingsTable).where(eq(userBotSettingsTable.username, username));
+    const s = rows[0];
+    if (!s) return;
+
+    const current = s.wishlist.split(",").map((c: string) => c.trim()).filter(Boolean);
+    const updated = current.filter((c: string) => c.toLowerCase() !== removedChar.toLowerCase());
+    if (addedChar) updated.push(addedChar);
+    const newWishlist = updated.join(", ");
+
+    await db.update(userBotSettingsTable)
+      .set({ wishlist: newWishlist })
+      .where(eq(userBotSettingsTable.username, username));
+
+    console.log(`[AutoSoul] Wishlist de ${username} atualizada: -"${removedChar}" ${addedChar ? `+"${addedChar}"` : ""}`);
+
+    // Atualiza o ClaimReactBot com a nova wishlist
+    const status = await getDbStatus(username);
+    if (status.autoClaim || status.autoReact || status.autoSphere) {
+      await updateClaimReactBotConfig(username, { wishlist: newWishlist });
+    }
+  } catch (e: any) {
+    console.error(`[AutoSoul] Erro ao atualizar wishlist de ${username}: ${e?.message}`);
+  }
+});
 
 router.get("/bots/status", async (req, res) => {
   const user = await getSessionUser(req);
@@ -325,6 +377,7 @@ router.put("/bots/settings", async (req, res) => {
   if (body.wishlist !== undefined) update.wishlist = body.wishlist;
   if (body.autoDk !== undefined) update.autoDk = body.autoDk;
   if (body.kakeraTypes !== undefined) update.kakeraTypes = body.kakeraTypes;
+  if (body.autoSoulWishlist !== undefined) update.autoSoulWishlist = body.autoSoulWishlist;
   if (body.channels) {
     const ch = { ...current.channels, ...body.channels };
     update.channelAutoClaim = ch.autoClaim;
@@ -332,6 +385,7 @@ router.put("/bots/settings", async (req, res) => {
     update.channelAutoKL = ch.autoKL;
     update.channelAutoReact = ch.autoReact;
     update.channelAutoSphere = ch.autoSphere;
+    update.channelAutoSoul = ch.autoSoul;
   }
 
   if (Object.keys(update).length) {
