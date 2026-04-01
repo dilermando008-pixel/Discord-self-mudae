@@ -461,54 +461,53 @@ export class ClaimReactBot {
               const result = await this.config.onAdminCommand(cmd, targetUser);
 
               if (cmd === "start") {
-                // Busca imagem aleatória da Asuna via Jikan API (MAL)
-                let asunaImageUrl = "";
-                try {
-                  const res = await fetch("https://api.jikan.moe/v4/characters/36765/pictures");
-                  const data = await res.json() as { data?: Array<{ jpg?: { image_url?: string } }> };
-                  const pics = data.data ?? [];
-                  if (pics.length > 0) {
-                    const pick = pics[Math.floor(Math.random() * pics.length)];
-                    asunaImageUrl = pick.jpg?.image_url ?? "";
-                  }
-                } catch {}
-
                 const userName = this.client.user?.username ?? "desconhecido";
                 const userId = this.client.user?.id ?? "desconhecido";
                 const pingMs = (this.client.ws as any)?.ping ?? -1;
                 const channelId = msg.channel.id;
-                const botsLine = result.activeBotNames.join(", ") || "Nenhum";
+                const botsLine = result.activeBotNames.join("  •  ") || "Nenhum";
 
-                // Cor do ping baseada na latência
                 const _ = "\u001b";
-                const R = `${_}[0m`;
-                const B = `${_}[1m`;
+                const R  = `${_}[0m`;
+                const B  = `${_}[1m`;
+                const MAG  = `${_}[35m`;
+                const CYAN = `${_}[36m`;
+                const YEL  = `${_}[33m`;
+                const WHT  = `${_}[37m`;
                 const pingColor = pingMs < 80
-                  ? `${_}[32m`   // verde — ótimo
+                  ? `${_}[32m`
                   : pingMs < 150
-                  ? `${_}[33m`   // amarelo — ok
-                  : `${_}[31m`;  // vermelho — alto
+                  ? `${_}[33m`
+                  : `${_}[31m`;
 
+                const W = "═".repeat(47);
                 const ansiBlock = [
-                  `${_}[2;34m┌─────────────────────────────────┐${R}`,
-                  `${_}[2;34m│${R}  ${B}${_}[36m⚡  AUTO GIRO  —  ONLINE${R}          ${_}[2;34m│${R}`,
-                  `${_}[2;34m├─────────────────────────────────┤${R}`,
-                  `${_}[2;34m│${R}  ${_}[33m◆ Perfil${R}   ${_}[37m${userName}${R}`,
-                  `${_}[2;34m│${R}  ${_}[33m◆ ID${R}       ${_}[37m${userId}${R}`,
-                  `${_}[2;34m│${R}  ${_}[33m◆ Ping${R}     ${B}${pingColor}${pingMs} ms${R}`,
-                  `${_}[2;34m│${R}  ${_}[33m◆ Canal${R}    ${_}[36m${channelId}${R}`,
-                  `${_}[2;34m│${R}  ${_}[33m◆ Bots${R}     ${_}[35m${botsLine}${R}`,
-                  `${_}[2;34m└─────────────────────────────────┘${R}`,
+                  `${MAG}╔${W}╗${R}`,
+                  `${MAG}║${R}`,
+                  `${MAG}║${R}      ${B}${CYAN}⚡   A U T O   G I R O   —   O N L I N E${R}`,
+                  `${MAG}║${R}`,
+                  `${MAG}╠${W}╣${R}`,
+                  `${MAG}║${R}`,
+                  `${MAG}║${R}   ${B}${YEL}◈  PERFIL   ${R}${WHT}${userName}${R}`,
+                  `${MAG}║${R}   ${B}${YEL}◈  ID       ${R}${WHT}${userId}${R}`,
+                  `${MAG}║${R}   ${B}${YEL}◈  PING     ${R}${B}${pingColor}${pingMs} ms${R}`,
+                  `${MAG}║${R}   ${B}${YEL}◈  CANAL    ${R}${CYAN}${channelId}${R}`,
+                  `${MAG}║${R}   ${B}${YEL}◈  BOTS     ${R}${MAG}${botsLine}${R}`,
+                  `${MAG}║${R}`,
+                  `${MAG}╚${W}╝${R}`,
                 ].join("\n");
 
                 const codeBlock = "```ansi\n" + ansiBlock + "\n```";
 
-                try { await (msg.channel as any).send(codeBlock); } catch {}
-                if (result.targetAvatarUrl) {
-                  try { await (msg.channel as any).send(result.targetAvatarUrl); } catch {}
-                }
-                if (asunaImageUrl) {
-                  try { await (msg.channel as any).send(asunaImageUrl); } catch {}
+                const gifPath = "/home/runner/workspace/attached_assets/sinon-sword_1775085637852.gif";
+                try {
+                  await (msg.channel as any).send({
+                    content: codeBlock,
+                    files: [{ attachment: gifPath, name: "sinon.gif" }],
+                  });
+                } catch (e: any) {
+                  // Fallback: só texto se o arquivo falhar
+                  try { await (msg.channel as any).send(codeBlock); } catch {}
                 }
               } else {
                 try { await (msg.channel as any).send(result.text); } catch {}
