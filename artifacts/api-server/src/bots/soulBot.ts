@@ -52,10 +52,12 @@ async function sendDiscordMessage(token: string, channelId: string, content: str
   }
 }
 
-function getWishCommand(giroCommand: string): string {
-  const cmd = giroCommand.trim().toLowerCase();
-  if (cmd === "$wg" || cmd === "$hg") return "$wwish";
-  return "$wish";
+function getWishCommand(_giroCommand: string): string {
+  return "$fwl";
+}
+
+function getUnwishCommand(_giroCommand: string): string {
+  return "$wr";
 }
 
 function parseCharNameFrom5000(content: string, embeds: any[]): string | null {
@@ -143,9 +145,10 @@ export async function startSoulBot(username: string, config: SoulBotConfig) {
 
       const giroChannel = config.giroChannelIds[0];
 
+      const unwishCmd = getUnwishCommand(config.giroCommand);
       await delay(1500);
-      await sendDiscordMessage(config.token, giroChannel, `$unwish ${charName}`);
-      console.log(`[AutoSoul] 💔 Removido da wish: "${charName}"`);
+      await sendDiscordMessage(config.token, giroChannel, `${unwishCmd} ${charName}`);
+      console.log(`[AutoSoul] 💔 Removido da wish: "${charName}" (cmd: ${unwishCmd})`);
 
       await delay(2000);
 

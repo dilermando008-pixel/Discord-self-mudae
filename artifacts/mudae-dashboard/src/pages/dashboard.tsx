@@ -389,10 +389,9 @@ function BotCard({ bot, isActive, isLoading, settings, isSettingsLoading, queryC
                         <Star className="w-3 h-3 shrink-0" /> Como funciona:
                       </p>
                       <p className="text-[11px] text-amber-200 font-mono pl-3">→ Monitora o canal de 5000 keys configurado</p>
-                      <p className="text-[11px] text-amber-200 font-mono pl-3">→ Detecta personagem com 5000 keys e envia <strong>$unwish</strong></p>
-                      <p className="text-[11px] text-amber-200 font-mono pl-3">→ Adiciona substituto da lista via <strong>$wish</strong> ou <strong>$wwish</strong></p>
-                      <p className="text-[11px] text-amber-200 font-mono pl-3">→ Usa canais do Auto Giro para enviar os comandos</p>
-                      <p className="text-[11px] text-amber-200 font-mono pl-3">→ Tipo do wish respeita o giro: <strong>$wg → $wwish</strong>, <strong>$wa → $wish</strong></p>
+                      <p className="text-[11px] text-amber-200 font-mono pl-3">→ Detecta personagem com 5000 keys e envia <strong>$wr [personagem]</strong></p>
+                      <p className="text-[11px] text-amber-200 font-mono pl-3">→ Adiciona substituto da lista via <strong>$fwl [personagem]</strong></p>
+                      <p className="text-[11px] text-amber-200 font-mono pl-3">→ Usa o 1º canal do Auto Giro para enviar os comandos</p>
                     </div>
 
                     {/* Canal de 5000 keys */}
