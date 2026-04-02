@@ -204,22 +204,34 @@ function extractNamesFromEmbed(embed: any): string[] {
     .map((line: string) => {
       let l = line.replace(/[\u200b\u200c\u200d\u00ad]/g, "").trim();
 
-      // Formato ranking: "#946-Aventurine💞 => dono - Série" → extrai só o nome
+      // Ignora linhas de paginação ("Page 1 / 4")
+      if (/^page\s+\d/i.test(l)) return "";
+
+      // Formato ranking com 💞: "#946-Aventurine💞 => dono - Série" → extrai só o nome
       const rankMatch = l.match(/^#[\d.,]+-(.+?)💞/);
       if (rankMatch) return rankMatch[1].trim();
+
+      // Formato $wly!= / soul list: "Nome ✅⭐🔒 +100% (Soulkeys: X.XXX)"
+      // Remove (Soulkeys: ...) e variações
+      l = l.replace(/\s*\(Soulkeys\s*:[^)]*\)/gi, "");
+      // Remove boosts: +100%, +225%
+      l = l.replace(/\s*\+[\d.,]+%/g, "");
+      // Remove emojis de status (✅ ⭐ 🔒 e emojis Unicode em geral)
+      l = l.replace(/[\u2705\u2B50\u{1F512}\u{1F300}-\u{1FAFF}]/gu, "");
 
       // Remove cifrão inicial (personagem superada)
       l = l.replace(/^\s*\$\s*/, "");
 
-      // Remove alias ANTES de limpar bold/estrelas (o pipe fica com espaços intactos)
+      // Remove alias: tudo a partir de " | "
       const pipeIdx = l.indexOf(" | ");
       if (pipeIdx !== -1) l = l.slice(0, pipeIdx);
 
-      // Limpa decoradores restantes
+      // Limpa bold, estrelas, quantidade ($sl: " 8x")
       l = l
         .replace(/\s*\*\*\s*/g, "")
         .replace(/\s*⭐\s*/g, "")
-        .replace(/\s+\d+x\s*$/i, "") // remove sufixo de quantidade " 8x", " 7x" ($sl)
+        .replace(/\s+\d+x\s*$/i, "")
+        .replace(/\s{2,}/g, " ")
         .trim();
 
       return l;
