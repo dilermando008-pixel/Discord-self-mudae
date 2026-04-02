@@ -6,7 +6,7 @@ import {
   Save, Loader2, Plus, Trash2, ChevronDown, ChevronUp,
   Clock, List, Sparkles, ShieldCheck, Shield, User, LogOut, Hash, Terminal, KeyRound, Gem, Star, Palette, CheckCircle2, Tv,
 } from "lucide-react";
-import AnimePage from "./anime-page";
+import { AnimePage } from "./anime-page";
 import { useTheme } from "@/lib/theme-context";
 import { THEMES, THEME_ORDER, type ThemeId } from "@/lib/themes";
 import {
@@ -723,7 +723,7 @@ function AccountsSection({ currentUser }: { currentUser: string }) {
             </div>
           ) : (
             <div className="space-y-2">
-              {(usersData?.users || []).map((u) => (
+              {(usersData?.users || []).map((u: any) => (
                 <div key={u.username} className="flex items-center justify-between p-3 rounded-lg bg-background/40 border border-border/30">
                   <div className="flex items-center gap-3">
                     <div className="w-8 h-8 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center text-primary font-bold text-sm uppercase">
