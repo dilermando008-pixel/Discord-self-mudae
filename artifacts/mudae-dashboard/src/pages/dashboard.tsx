@@ -99,6 +99,45 @@ export default function Dashboard() {
         </div>
       </div>
 
+      {/* SAO Characters Showcase */}
+      <div className="w-full overflow-x-auto pb-1 -mx-1 px-1">
+        <div className="flex gap-3 min-w-max">
+          {[
+            { name: "Kirito",  file: "kirito.png",  color: "from-blue-900/60 to-slate-900/60",    border: "border-blue-500/40",   glow: "shadow-[0_0_18px_rgba(59,130,246,0.3)]",  label: "text-blue-300"  },
+            { name: "Asuna",   file: "asuna.png",   color: "from-red-900/60 to-orange-900/60",    border: "border-orange-400/40", glow: "shadow-[0_0_18px_rgba(251,146,60,0.3)]",  label: "text-orange-300"},
+            { name: "Sinon",   file: "sinon.png",   color: "from-cyan-900/60 to-blue-900/60",     border: "border-cyan-400/40",   glow: "shadow-[0_0_18px_rgba(34,211,238,0.3)]",  label: "text-cyan-300"  },
+            { name: "Alice",   file: "alice.png",   color: "from-yellow-900/60 to-amber-900/60",  border: "border-yellow-400/40", glow: "shadow-[0_0_18px_rgba(250,204,21,0.3)]",  label: "text-yellow-300"},
+            { name: "Yuuki",   file: "yuuki.png",   color: "from-purple-900/60 to-violet-900/60", border: "border-purple-400/40", glow: "shadow-[0_0_18px_rgba(192,132,252,0.3)]", label: "text-purple-300"},
+            { name: "Eugeo",   file: "eugeo.png",   color: "from-sky-900/60 to-teal-900/60",      border: "border-teal-400/40",   glow: "shadow-[0_0_18px_rgba(45,212,191,0.3)]",  label: "text-teal-300"  },
+          ].map((char) => (
+            <div
+              key={char.name}
+              className={`relative flex flex-col items-center rounded-xl border ${char.border} ${char.glow} bg-gradient-to-b ${char.color} backdrop-blur-md overflow-hidden`}
+              style={{ width: 110, flexShrink: 0 }}
+            >
+              {/* Top bracket decoration */}
+              <div className={`absolute top-0 left-0 w-3 h-3 border-t-2 border-l-2 ${char.border} rounded-tl-xl`} />
+              <div className={`absolute top-0 right-0 w-3 h-3 border-t-2 border-r-2 ${char.border} rounded-tr-xl`} />
+              <img
+                src={`${import.meta.env.BASE_URL}images/${char.file}`}
+                alt={char.name}
+                className="w-full object-cover object-top"
+                style={{ height: 140, objectPosition: "top center" }}
+              />
+              {/* Bottom name tag */}
+              <div className="w-full px-2 py-1.5 text-center border-t border-white/10 bg-black/30">
+                <span className={`font-title text-xs font-bold uppercase tracking-widest ${char.label}`}>
+                  {char.name}
+                </span>
+              </div>
+              {/* Bottom brackets */}
+              <div className={`absolute bottom-0 left-0 w-3 h-3 border-b-2 border-l-2 ${char.border} rounded-bl-xl`} />
+              <div className={`absolute bottom-0 right-0 w-3 h-3 border-b-2 border-r-2 ${char.border} rounded-br-xl`} />
+            </div>
+          ))}
+        </div>
+      </div>
+
       {/* Tabs */}
       <div className="flex gap-2 border-b border-border/40">
         {(["bots", "config", "profile", ...(isAdmin ? ["accounts"] : [])] as const).map((tab) => (

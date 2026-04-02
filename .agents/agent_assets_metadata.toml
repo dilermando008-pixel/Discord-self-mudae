@@ -1,0 +1,38 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "gtYnCDet51t-NN439YaG_"
+uri = "file://artifacts/mudae-dashboard/public/images/sinon.png"
+type = "image"
+title = "sinon sao character"
+
+[[generated]]
+id = "z_DorH9eqK0jIEk-fO0MX"
+uri = "file://artifacts/mudae-dashboard/public/images/alice.png"
+type = "image"
+title = "alice sao character"
+
+[[generated]]
+id = "drOvw-kbsBsJqqjxMTip-"
+uri = "file://artifacts/mudae-dashboard/public/images/asuna.png"
+type = "image"
+title = "asuna sao character"
+
+[[generated]]
+id = "7zp_OXmeSLGdHPlIWn9sH"
+uri = "file://artifacts/mudae-dashboard/public/images/yuuki.png"
+type = "image"
+title = "yuuki sao character"
+
+[[generated]]
+id = "BZOMbGQUcK_BqUmRcPuOH"
+uri = "file://artifacts/mudae-dashboard/public/images/kirito.png"
+type = "image"
+title = "kirito sao character"
+
+[[generated]]
+id = "NS0Nd56nLU-8k5z0QWV_j"
+uri = "file://artifacts/mudae-dashboard/public/images/eugeo.png"
+type = "image"
+title = "eugeo sao character"
