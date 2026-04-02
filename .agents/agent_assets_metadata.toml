@@ -5,7 +5,7 @@ outputs = []
 id = "gtYnCDet51t-NN439YaG_"
 uri = "file://artifacts/mudae-dashboard/public/images/sinon.png"
 type = "image"
-title = "generated_image"
+title = "sinon SAO GGO sniper"
 
 [[generated]]
 id = "z_DorH9eqK0jIEk-fO0MX"
@@ -23,19 +23,19 @@ title = "generated_image"
 id = "7zp_OXmeSLGdHPlIWn9sH"
 uri = "file://artifacts/mudae-dashboard/public/images/yuuki.png"
 type = "image"
-title = "generated_image"
+title = "yuuki SAO absolute sword"
 
 [[generated]]
 id = "BZOMbGQUcK_BqUmRcPuOH"
 uri = "file://artifacts/mudae-dashboard/public/images/kirito.png"
 type = "image"
-title = "generated_image"
+title = "kirito black swordsman SAO"
 
 [[generated]]
 id = "NS0Nd56nLU-8k5z0QWV_j"
 uri = "file://artifacts/mudae-dashboard/public/images/eugeo.png"
 type = "image"
-title = "generated_image"
+title = "eugeo SAO alicization knight"
 
 [[generated]]
 id = "zbQcuyKrGnBSGporhw70Q"
@@ -54,3 +54,21 @@ id = "mutdjILarijBBJMXsBhag"
 uri = "file://artifacts/mudae-dashboard/public/images/maomao.png"
 type = "image"
 title = "generated_image"
+
+[[generated]]
+id = "Emez8AXjHc-o9e_-_l3IH"
+uri = "file://artifacts/mudae-dashboard/public/images/aqua.png"
+type = "image"
+title = "aqua hoshino idol"
+
+[[generated]]
+id = "-shqImznWwctWoR6OIeYO"
+uri = "file://artifacts/mudae-dashboard/public/images/rimuru.png"
+type = "image"
+title = "rimuru tempest slime king"
+
+[[generated]]
+id = "a0pY3Jh563vooGWJH30ZC"
+uri = "file://artifacts/mudae-dashboard/public/images/itsuki.png"
+type = "image"
+title = "itsuki nakano quintuplets"

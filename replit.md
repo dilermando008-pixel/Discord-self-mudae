@@ -85,6 +85,23 @@ The `TOKEN_SECRET` environment variable can be set to customize the signing secr
 - TypeCheck: `pnpm run typecheck`
 - DB push: `pnpm --filter @workspace/db run push`
 
+## Character Theme System
+
+12 selectable character themes, each changing colors, background, and watermark:
+- **SAO**: Kirito (black), Asuna (red), Sinon (teal), Alice (gold), Yuuki (purple), Eugeo (blue)
+- **Other SAO**: Arisu Sakayanagi (rose-red)
+- **Eminence in Shadow**: Delta (violet/gold)
+- **Apothecary Diaries**: Maomao (pink/lavender)
+- **Oshi no Ko**: Aqua Hoshino (gold/star/idol)
+- **Tensura**: Rimuru Tempest (ice-blue/magenta)
+- **Quintessential Quintuplets**: Itsuki Nakano (rose-pink/gold)
+
+Theme persists per-user in DB (`user_configs.theme`). Character PNG watermarks in `public/images/`, all with transparent backgrounds.
+
+## User Accounts
+
+Accounts use plain text passwords. Users: Ban (admin), Aline, Black, Arisu, Delta, Maomao, Aqua, Rimuru, Itsuki + others.
+
 ## User Preferences
 
 - Dashboard language is Portuguese (Brazilian)

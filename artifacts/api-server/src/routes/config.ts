@@ -57,7 +57,7 @@ router.put("/config", async (req, res) => {
   return res.json({ userKey: "", hasToken: existing.length > 0 });
 });
 
-const VALID_THEMES = ["kirito", "asuna", "sinon", "alice", "yuuki", "eugeo", "arisu", "delta", "maomao"] as const;
+const VALID_THEMES = ["kirito", "asuna", "sinon", "alice", "yuuki", "eugeo", "arisu", "delta", "maomao", "aqua", "rimuru", "itsuki"] as const;
 
 router.get("/theme", async (req, res) => {
   const user = await getSessionUser(req);

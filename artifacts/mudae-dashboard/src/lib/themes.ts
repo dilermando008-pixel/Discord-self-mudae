@@ -1,4 +1,4 @@
-export type ThemeId = "kirito" | "asuna" | "sinon" | "alice" | "yuuki" | "eugeo" | "arisu" | "delta" | "maomao";
+export type ThemeId = "kirito" | "asuna" | "sinon" | "alice" | "yuuki" | "eugeo" | "arisu" | "delta" | "maomao" | "aqua" | "rimuru" | "itsuki";
 
 export interface CharacterTheme {
   id: ThemeId;
@@ -202,9 +202,69 @@ export const THEMES: Record<ThemeId, CharacterTheme> = {
     headerGlow: "bg-[hsl(318,62%,62%,0.10)]",
     sideGlow: "bg-[hsl(318,62%,62%,0.06)]",
   },
+  aqua: {
+    id: "aqua",
+    name: "Aqua",
+    title: "A Idola das Estrelas",
+    description: "Aqua Hoshino, a estrela mais brilhante de Oshi no Ko. Nascida sob o signo das mentiras, dança na luz que esconde sombras.",
+    image: "aqua.png",
+    primary: "43 88% 60%",
+    accent: "335 68% 70%",
+    background: "35 20% 3%",
+    secondary: "36 22% 9%",
+    border: "38 25% 14%",
+    glowColor: "rgba(220, 172, 45, 0.35)",
+    accentGlow: "rgba(220, 90, 140, 0.3)",
+    bgGradient: `radial-gradient(ellipse 80% 40% at 50% -5%, hsl(43 88% 60% / 0.12) 0%, transparent 70%),
+      radial-gradient(ellipse 50% 30% at 100% 100%, hsl(335 68% 70% / 0.06) 0%, transparent 60%),
+      linear-gradient(180deg, hsl(35 20% 3%) 0%, hsl(33 22% 2%) 100%)`,
+    particleColor: "hsl(43 88% 60% / 0.4)",
+    headerGlow: "bg-[hsl(43,88%,60%,0.10)]",
+    sideGlow: "bg-[hsl(43,88%,60%,0.06)]",
+  },
+  rimuru: {
+    id: "rimuru",
+    name: "Rimuru",
+    title: "O Rei dos Monstros",
+    description: "Rimuru Tempest, a Grande Slime Sábia. De gota sem forma a soberano de Tempest — o mais improvável dos reis.",
+    image: "rimuru.png",
+    primary: "198 85% 60%",
+    accent: "305 72% 65%",
+    background: "200 22% 3%",
+    secondary: "200 25% 9%",
+    border: "200 28% 14%",
+    glowColor: "rgba(40, 185, 235, 0.35)",
+    accentGlow: "rgba(190, 70, 210, 0.3)",
+    bgGradient: `radial-gradient(ellipse 80% 40% at 50% -5%, hsl(198 85% 60% / 0.12) 0%, transparent 70%),
+      radial-gradient(ellipse 50% 30% at 100% 100%, hsl(305 72% 65% / 0.06) 0%, transparent 60%),
+      linear-gradient(180deg, hsl(200 22% 3%) 0%, hsl(198 24% 2%) 100%)`,
+    particleColor: "hsl(198 85% 60% / 0.4)",
+    headerGlow: "bg-[hsl(198,85%,60%,0.10)]",
+    sideGlow: "bg-[hsl(198,85%,60%,0.06)]",
+  },
+  itsuki: {
+    id: "itsuki",
+    name: "Itsuki",
+    title: "A Quinta Quintupleta",
+    description: "Itsuki Nakano, a quintupleta número cinco. Voz dourada e orgulho de ferro — a estrela que brilha no próprio caminho.",
+    image: "itsuki.png",
+    primary: "348 62% 65%",
+    accent: "43 82% 60%",
+    background: "346 20% 3%",
+    secondary: "347 22% 9%",
+    border: "348 25% 14%",
+    glowColor: "rgba(210, 80, 115, 0.35)",
+    accentGlow: "rgba(215, 170, 45, 0.3)",
+    bgGradient: `radial-gradient(ellipse 80% 40% at 50% -5%, hsl(348 62% 65% / 0.12) 0%, transparent 70%),
+      radial-gradient(ellipse 50% 30% at 100% 100%, hsl(43 82% 60% / 0.06) 0%, transparent 60%),
+      linear-gradient(180deg, hsl(346 20% 3%) 0%, hsl(344 22% 2%) 100%)`,
+    particleColor: "hsl(348 62% 65% / 0.4)",
+    headerGlow: "bg-[hsl(348,62%,65%,0.10)]",
+    sideGlow: "bg-[hsl(348,62%,65%,0.06)]",
+  },
 };
 
-export const THEME_ORDER: ThemeId[] = ["kirito", "asuna", "sinon", "alice", "yuuki", "eugeo", "arisu", "delta", "maomao"];
+export const THEME_ORDER: ThemeId[] = ["kirito", "asuna", "sinon", "alice", "yuuki", "eugeo", "arisu", "delta", "maomao", "aqua", "rimuru", "itsuki"];
 
 export function applyTheme(theme: CharacterTheme) {
   const root = document.documentElement;
