@@ -204,17 +204,33 @@ function extractNamesFromEmbed(embed: any): string[] {
     .map((line: string) => {
       let l = line.replace(/[\u200b\u200c\u200d\u00ad]/g, "").trim();
 
-      // Ignora linhas de stats e paginação
-      if (/^(AVG|Top|Total|kakera|Page)\s*[:\/]/i.test(l)) return "";
+      // Ignora linhas de stats e paginação (AVG, Top N value, Total value, kakera, Page)
+      if (/^(AVG|Top|Total|kakera)\b/i.test(l)) return "";
       if (/^page\s+\d/i.test(l)) return "";
 
-      // Formato ranking moderno: "#2 - Zero Two 💗 => dono ..." (espaços, qualquer emoji)
-      const rankMatchNew = l.match(/^#[\d.,]+\s*-\s*(.+?)\s+\S+\s+=>/);
-      if (rankMatchNew) return rankMatchNew[1].trim();
+      // Formato ranking com dono: "#2 - Zero Two 💗 => dono ..." ou "#946-Aventurine💞 => dono"
+      if (l.includes(" => ")) {
+        // Com espaços e qualquer emoji coração antes de =>
+        const m = l.match(/^#[\d.,]+\s*-\s*(.+?)\s+\S+\s+=>/);
+        if (m) return m[1].trim();
+        // Sem espaços (formato clássico)
+        const m2 = l.match(/^#[\d.,]+-(.+?)[\u{1F490}-\u{1F4FF}\u{2764}]/u);
+        if (m2) return m2[1].trim();
+      }
 
-      // Formato ranking clássico sem espaços: "#946-Aventurine💞 => dono"
-      const rankMatchOld = l.match(/^#[\d.,]+-(.+?)[\u{1F490}-\u{1F4FF}\u{2764}]/u);
-      if (rankMatchOld) return rankMatchOld[1].trim();
+      // Formato ranking sem dono: "#1 - Hatsune Miku 4x | 🖼️" / "#10 - Satoru Gojo" / "#15 - Mikasa 5x"
+      const rankPrefix = l.match(/^#[\d.,]+\s*-\s*(.+)/);
+      if (rankPrefix) {
+        let name = rankPrefix[1];
+        // Remove tudo a partir do " | " (separador de emoji/imagem)
+        const pi = name.indexOf(" | ");
+        if (pi !== -1) name = name.slice(0, pi);
+        // Remove emojis do final
+        name = name.replace(/[\u{1F300}-\u{1FAFF}]+\s*$/gu, "");
+        // Remove sufixo de quantidade " 4x", " 8x", etc.
+        name = name.replace(/\s+\d+x\s*$/i, "").trim();
+        if (name.length > 0 && name.length < 80) return name;
+      }
 
       // Formato $wly!= / soul list: "Nome ✅⭐🔒 +100% (Soulkeys: X.XXX)"
       // Remove (Soulkeys: ...) e variações
