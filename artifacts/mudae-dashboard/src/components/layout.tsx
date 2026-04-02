@@ -95,21 +95,21 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 background: `radial-gradient(ellipse 75% 65% at 65% 88%, ${theme.glowColor.replace("0.35", "0.32")} 0%, transparent 65%)`,
               }}
             />
-            {/* Character container — clips transparent sides, fades left edge */}
+            {/* Character container — imagem ancorada no topo, overflow corta a base transparente */}
             <div
-              className="absolute bottom-0 right-0 pointer-events-none select-none overflow-hidden"
+              className="absolute top-16 right-0 pointer-events-none select-none overflow-hidden"
               style={{
                 width: "clamp(300px, 52vw, 680px)",
-                height: "clamp(460px, 92vh, 980px)",
-                maskImage: "linear-gradient(to right, transparent 0%, black 18%, black 100%)",
-                WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 18%, black 100%)",
+                height: "calc(100vh - 4rem)",
+                maskImage: "linear-gradient(35deg, transparent 0%, black 35%, black 100%)",
+                WebkitMaskImage: "linear-gradient(35deg, transparent 0%, black 35%, black 100%)",
               }}
             >
               <img
                 key={theme.image}
                 src={`${import.meta.env.BASE_URL}images/${theme.image}`}
                 alt=""
-                className="absolute bottom-0 right-0"
+                className="absolute top-0 right-0"
                 style={{
                   height: "100%",
                   width: "auto",
