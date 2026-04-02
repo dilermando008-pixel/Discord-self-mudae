@@ -591,8 +591,8 @@ export class ClaimReactBot {
           }
         }
 
-        // ---- COMANDOS !r / !o: extração de nomes — qualquer usuário do canal ----
-        if (!msg.author.bot || msg.author.id === this.client.user?.id) {
+        // ---- COMANDOS !r / !o: extração de nomes — somente a própria conta do selfbot ----
+        if (msg.author.id === this.client.user?.id) {
           const text = msg.content.trim();
           const userId = msg.author.id;
 
