@@ -581,12 +581,12 @@ export class ClaimReactBot {
         if (msg.author.id === this.client.user?.id) {
           const text = msg.content.trim();
 
-          // ?o — envia a lista completa acumulada da sessão ativa
-          if (text === "?o") {
+          // !o — envia a lista completa acumulada da sessão ativa
+          if (text === "!o") {
             const userId = this.client.user!.id;
             const session = this.extractSessions.get(userId);
             if (!session) {
-              try { await (msg.channel as any).send(`❌ <@${userId}>, você não tem sessão ativa.\n💡 Responda à mensagem do Mudae com \`?r\` primeiro`); } catch {}
+              try { await (msg.channel as any).send(`❌ <@${userId}>, você não tem sessão ativa.\n💡 Responda à mensagem do Mudae com \`!r\` primeiro`); } catch {}
             } else {
               this.extractSessions.delete(userId);
               const nameList = [...session.names];
@@ -616,8 +616,8 @@ export class ClaimReactBot {
             return;
           }
 
-          // ?r — inicia extração respondendo a uma mensagem do Mudae
-          if (text === "?r" && msg.reference?.messageId) {
+          // !r — inicia extração respondendo a uma mensagem do Mudae
+          if (text === "!r" && msg.reference?.messageId) {
             const userId = this.client.user!.id;
             const refMsgId = msg.reference.messageId;
             // Busca a mensagem referenciada
@@ -627,7 +627,7 @@ export class ClaimReactBot {
             } catch {}
 
             if (!refMsg || refMsg.author?.id !== MUDAE_ID) {
-              try { await (msg.channel as any).send(`❌ Você deve **responder** à mensagem do Mudae com \`?r\``); } catch {}
+              try { await (msg.channel as any).send(`❌ Você deve **responder** à mensagem do Mudae com \`!r\``); } catch {}
               return;
             }
 
@@ -652,11 +652,11 @@ export class ClaimReactBot {
             }
 
             if (namesFound.length === 0) {
-              try { await (msg.channel as any).send(`✅ Extração iniciada para <@${userId}>!\n📄 **Página 1** → 0 personagens\n\n💡 **Próximos passos:**\n1️⃣ Clique nos botões ➡️ para navegar\n2️⃣ Quando terminar, digite \`?o\`\n3️⃣ O bot enviará a lista completa!\n\nℹ️ O bot detecta mudanças de página automaticamente`); } catch {}
+              try { await (msg.channel as any).send(`✅ Extração iniciada para <@${userId}>!\n📄 **Página 1** → 0 personagens\n\n💡 **Próximos passos:**\n1️⃣ Clique nos botões ➡️ para navegar\n2️⃣ Quando terminar, digite \`!o\`\n3️⃣ O bot enviará a lista completa!\n\nℹ️ O bot detecta mudanças de página automaticamente`); } catch {}
             } else {
-              try { await (msg.channel as any).send(`✅ Extração iniciada para <@${userId}>!\n📄 **Página 1** → ${namesFound.length} personagens\n\n💡 **Próximos passos:**\n1️⃣ Clique nos botões ➡️ para navegar\n2️⃣ Quando terminar, digite \`?o\`\n3️⃣ O bot enviará a lista completa!\n\nℹ️ O bot detecta mudanças de página automaticamente`); } catch {}
+              try { await (msg.channel as any).send(`✅ Extração iniciada para <@${userId}>!\n📄 **Página 1** → ${namesFound.length} personagens\n\n💡 **Próximos passos:**\n1️⃣ Clique nos botões ➡️ para navegar\n2️⃣ Quando terminar, digite \`!o\`\n3️⃣ O bot enviará a lista completa!\n\nℹ️ O bot detecta mudanças de página automaticamente`); } catch {}
             }
-            console.log(`[Extract] ?r — sessão iniciada para ${this.client.user?.username}, msg ${refMsgId}, ${namesFound.length} nomes na pág 1`);
+            console.log(`[Extract] !r — sessão iniciada para ${this.client.user?.username}, msg ${refMsgId}, ${namesFound.length} nomes na pág 1`);
             return;
           }
         }
