@@ -305,6 +305,35 @@ async function syncClaimReactBot(username: string) {
     }
   };
 
+  const onSetCommand = async (newCmd: string) => {
+    await db.update(userBotSettingsTable).set({ giroCommand: newCmd }).where(eq(userBotSettingsTable.username, username));
+    console.log(`[SetCommand] giroCommand de ${username} → "${newCmd}"`);
+    // Reinicia o intervalo do giro com o novo comando se ele estiver ativo
+    const st = await getDbStatus(username);
+    if (st.autoGiro) {
+      const updatedSettings = await getDbSettings(username);
+      const giroChans = getChannels(updatedSettings.channels.autoGiro);
+      if (giroChans.length) {
+        const intervals = getUserIntervals(username);
+        stopBotInterval(username, "autoGiro");
+        const giroToken = await getDiscordToken(username);
+        const run = async () => {
+          try {
+            for (const ch of giroChans) {
+              await sendDiscordMessage(giroToken, ch, newCmd);
+              await delay(800);
+            }
+          } catch (e: any) {
+            console.error(`[Giro] Erro no loop de ${username}: ${e?.message}`);
+          }
+        };
+        run();
+        intervals["autoGiro"] = setInterval(() => { run(); }, updatedSettings.giroInterval);
+        console.log(`[SetCommand] Intervalo do giro de ${username} reiniciado com "${newCmd}"`);
+      }
+    }
+  };
+
   await startClaimReactBot(username, {
     token,
     claimChannelIds: claimChannels,
@@ -318,6 +347,7 @@ async function syncClaimReactBot(username: string) {
     autoDk: settings.autoDk,
     onAdminCommand,
     onSelfCommand,
+    onSetCommand,
   });
 
   console.log(`[ClaimReact] Iniciado para ${username} — AutoClaim: ${enableAutoClaim} | AutoReact: ${enableAutoReact} | AutoSphere: ${enableAutoSphere}`);

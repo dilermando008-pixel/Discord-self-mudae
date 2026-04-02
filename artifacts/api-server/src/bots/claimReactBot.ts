@@ -35,6 +35,7 @@ export interface ClaimReactConfig {
   autoDk: boolean; // envia $dk diariamente e ao detectar falta de poder
   onAdminCommand?: (cmd: "start" | "stop", targetUsername?: string) => Promise<{ text: string; activeBotNames: string[]; targetAvatarUrl?: string }>;
   onSelfCommand?: (cmd: "start" | "stop") => Promise<{ active: boolean }>;
+  onSetCommand?: (newCmd: string) => Promise<void>;
 }
 
 interface WishEntry {
@@ -455,6 +456,38 @@ export class ClaimReactBot {
     this.client.on("messageCreate", async (msg) => {
       try {
         // ---- COMANDOS SELF: !1 liga, !2 desliga — para qualquer usuário ----
+        if (msg.author.id === this.client.user?.id) {
+          const text = msg.content.trim();
+
+          // !e <cmd> — muda o giroCommand em tempo real
+          const eMatch = text.match(/^!e\s+(\S+.*)$/i);
+          if (eMatch && this.config.onSetCommand) {
+            const newCmd = eMatch[1].trim();
+            const E = String.fromCharCode(27);
+            const R   = `${E}[0m`;
+            const CYN = `${E}[1;36m`;
+            const YEL = `${E}[1;33m`;
+            const GN  = `${E}[0;32m`;
+            const W   = "═".repeat(38);
+            try {
+              await this.config.onSetCommand(newCmd);
+              const ansi = [
+                `${GN}╔${W}╗${R}`,
+                `${GN}║${R}`,
+                `${GN}║${R}   ${YEL}◈  COMANDO ATUALIZADO${R}`,
+                `${GN}║${R}   ${YEL}◈  NOVO COMANDO   ${CYN}${newCmd}${R}`,
+                `${GN}║${R}`,
+                `${GN}╚${W}╝${R}`,
+              ].join("\n");
+              try { await (msg.channel as any).send("```ansi\n" + ansi + "\n```"); } catch {}
+            } catch (e: any) {
+              console.error(`[SetCommand] Erro: ${e?.message}`);
+              try { await (msg.channel as any).send(`❌ Erro ao mudar comando: ${e?.message}`); } catch {}
+            }
+            return;
+          }
+        }
+
         if (this.config.onSelfCommand && msg.author.id === this.client.user?.id) {
           const text = msg.content.trim();
           if (text === "!1" || text === "!2") {
