@@ -90,29 +90,35 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <div
               className="absolute bottom-0 right-0 pointer-events-none select-none"
               style={{
-                width: "55vw",
-                height: "70vh",
-                background: `radial-gradient(ellipse 70% 60% at 70% 90%, ${theme.glowColor.replace("0.35", "0.28")} 0%, transparent 65%)`,
+                width: "65vw",
+                height: "80vh",
+                background: `radial-gradient(ellipse 75% 65% at 65% 88%, ${theme.glowColor.replace("0.35", "0.32")} 0%, transparent 65%)`,
               }}
             />
-            {/* Character image */}
-            <img
-              key={theme.image}
-              src={`${import.meta.env.BASE_URL}images/${theme.image}`}
-              alt=""
-              className="absolute bottom-0 right-0 pointer-events-none select-none"
+            {/* Character container — clips transparent sides, fades left edge */}
+            <div
+              className="absolute bottom-0 right-0 pointer-events-none select-none overflow-hidden"
               style={{
-                height: "clamp(460px, 88vh, 960px)",
-                width: "auto",
-                maxWidth: "58vw",
-                objectFit: "contain",
-                objectPosition: "bottom right",
-                opacity: 0.62,
-                filter: `drop-shadow(0 0 32px ${theme.glowColor}) drop-shadow(0 0 64px ${theme.glowColor.replace("0.35", "0.20")})`,
-                maskImage: "linear-gradient(150deg, transparent 0%, transparent 8%, black 28%, black 100%)",
-                WebkitMaskImage: "linear-gradient(150deg, transparent 0%, transparent 8%, black 28%, black 100%)",
+                width: "clamp(300px, 52vw, 680px)",
+                height: "clamp(460px, 92vh, 980px)",
+                maskImage: "linear-gradient(to right, transparent 0%, black 18%, black 100%)",
+                WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 18%, black 100%)",
               }}
-            />
+            >
+              <img
+                key={theme.image}
+                src={`${import.meta.env.BASE_URL}images/${theme.image}`}
+                alt=""
+                className="absolute bottom-0 right-0"
+                style={{
+                  height: "100%",
+                  width: "auto",
+                  maxWidth: "none",
+                  opacity: 0.68,
+                  filter: `drop-shadow(0 0 32px ${theme.glowColor}) drop-shadow(0 0 64px ${theme.glowColor.replace("0.35", "0.22")})`,
+                }}
+              />
+            </div>
           </>
         )}
       </div>
