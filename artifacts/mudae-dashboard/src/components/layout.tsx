@@ -34,98 +34,98 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
       {/* Background layers */}
       <div className="fixed inset-0 z-0 pointer-events-none">
-        {/* Background image with theme tint */}
+
+        {/* Cyber grid texture — very subtle */}
         <div
-          className="absolute inset-0 opacity-25 bg-cover bg-center"
+          className="absolute inset-0 opacity-20 bg-cover bg-center"
           style={{ backgroundImage: `url(${import.meta.env.BASE_URL}images/cyber-bg.png)` }}
         />
-        {/* Theme color overlay tint */}
-        <div className="absolute inset-0 bg-primary/10 mix-blend-color" />
-        {/* Subtle grid */}
-        <div className="absolute inset-0 opacity-[0.025]"
+
+        {/* Theme color tint */}
+        <div className="absolute inset-0 bg-primary/8 mix-blend-color" />
+
+        {/* Fine scanlines overlay */}
+        <div
+          className="absolute inset-0 opacity-[0.018]"
           style={{
-            backgroundImage: `linear-gradient(hsl(var(--primary)) 1px, transparent 1px), linear-gradient(90deg, hsl(var(--primary)) 1px, transparent 1px)`,
-            backgroundSize: "60px 60px",
+            backgroundImage: `repeating-linear-gradient(0deg, transparent, transparent 3px, hsl(var(--primary)) 3px, hsl(var(--primary)) 4px)`,
           }}
         />
-        {/* Top glow */}
+
+        {/* Top radial glow */}
         <div
-          className="absolute top-[-15%] left-1/2 -translate-x-1/2 w-[70%] h-[45%] rounded-full blur-[140px]"
-          style={{ background: `${theme.glowColor.replace("0.35", "0.10")}` }}
+          className="absolute top-[-20%] left-1/2 -translate-x-1/2 w-[80%] h-[50%] rounded-full blur-[160px]"
+          style={{ background: theme.glowColor.replace("0.35", "0.09") }}
         />
-        {/* Bottom glow */}
+        {/* Bottom-right accent glow */}
         <div
-          className="absolute bottom-[-20%] right-[-10%] w-[45%] h-[45%] rounded-full blur-[120px]"
-          style={{ background: `${theme.accentGlow.replace("0.3", "0.08")}` }}
+          className="absolute bottom-[-20%] right-[-10%] w-[50%] h-[50%] rounded-full blur-[130px]"
+          style={{ background: theme.accentGlow.replace("0.3", "0.07") }}
         />
-        {/* Side glow */}
+        {/* Left side glow */}
         <div
-          className="absolute top-[40%] left-[-12%] w-[35%] h-[35%] rounded-full blur-[100px]"
-          style={{ background: `${theme.glowColor.replace("0.35", "0.06")}` }}
+          className="absolute top-[30%] left-[-15%] w-[40%] h-[40%] rounded-full blur-[110px]"
+          style={{ background: theme.glowColor.replace("0.35", "0.05") }}
         />
-        {/* Character decorative images — multiple positions */}
+
+        {/* CHARACTER WATERMARK — large, centered, masked with gradient */}
         {isAuthenticated && (
-          <>
-            {/* Bottom-right — main character, larger */}
+          <div
+            className="absolute inset-0 flex items-end justify-end pointer-events-none select-none"
+            aria-hidden="true"
+          >
+            {/* Right-side tall character silhouette */}
             <div
-              className="absolute bottom-0 right-0 w-[340px] h-[500px] pointer-events-none select-none"
-              style={{ opacity: 0.13 }}
+              className="relative"
+              style={{
+                width: "clamp(320px, 35vw, 560px)",
+                height: "100vh",
+              }}
             >
               <img
                 src={`${import.meta.env.BASE_URL}images/${theme.image}`}
-                alt={theme.name}
-                className="w-full h-full object-contain object-bottom"
+                alt=""
+                className="absolute bottom-0 right-0 w-full h-full object-contain object-bottom"
+                style={{
+                  maskImage: "linear-gradient(to right, transparent 0%, black 30%, black 80%, transparent 100%), linear-gradient(to top, black 0%, black 50%, transparent 100%)",
+                  WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 30%, black 80%, transparent 100%), linear-gradient(to top, black 0%, black 50%, transparent 100%)",
+                  maskComposite: "intersect",
+                  WebkitMaskComposite: "source-in",
+                  opacity: 0.18,
+                  filter: `drop-shadow(0 0 40px ${theme.glowColor}) drop-shadow(0 0 80px ${theme.glowColor.replace("0.35","0.15")})`,
+                }}
               />
             </div>
-            {/* Bottom-left — mirrored, more faded */}
-            <div
-              className="absolute bottom-0 left-0 w-[260px] h-[390px] pointer-events-none select-none"
-              style={{ opacity: 0.07, transform: "scaleX(-1)" }}
-            >
-              <img
-                src={`${import.meta.env.BASE_URL}images/${theme.image}`}
-                alt={theme.name}
-                className="w-full h-full object-contain object-bottom"
-              />
-            </div>
-            {/* Top-right corner — small, very faded, rotated */}
-            <div
-              className="absolute top-16 right-0 w-[180px] h-[260px] pointer-events-none select-none"
-              style={{ opacity: 0.05, transform: "scaleX(-1) rotate(5deg)", transformOrigin: "top right" }}
-            >
-              <img
-                src={`${import.meta.env.BASE_URL}images/${theme.image}`}
-                alt={theme.name}
-                className="w-full h-full object-contain object-top"
-              />
-            </div>
-          </>
+          </div>
         )}
       </div>
 
       {/* Floating particles */}
       <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
-        {[...Array(8)].map((_, i) => (
+        {[...Array(10)].map((_, i) => (
           <div
             key={i}
-            className="absolute w-1 h-1 rounded-full sao-particle"
+            className="absolute rounded-full sao-particle"
             style={{
-              left: `${10 + i * 11}%`,
-              top: `${15 + (i % 3) * 25}%`,
-              animationDelay: `${i * 0.6}s`,
-              animationDuration: `${3 + (i % 3)}s`,
+              width: i % 3 === 0 ? "3px" : "2px",
+              height: i % 3 === 0 ? "3px" : "2px",
+              left: `${8 + i * 9}%`,
+              top: `${20 + (i % 4) * 18}%`,
+              animationDelay: `${i * 0.5}s`,
+              animationDuration: `${3.5 + (i % 3) * 0.8}s`,
               background: theme.particleColor,
+              boxShadow: `0 0 6px ${theme.glowColor}`,
             }}
           />
         ))}
       </div>
 
       {/* Header */}
-      <header className="relative z-10 border-b border-primary/15 bg-background/50 backdrop-blur-xl">
+      <header className="relative z-10 border-b border-primary/15 bg-background/55 backdrop-blur-xl">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
 
           <Link href="/" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-center group-hover:bg-primary/20 group-hover:border-primary group-hover:shadow-[0_0_18px_hsl(var(--primary)/0.4)] transition-all relative">
+            <div className="w-10 h-10 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-center group-hover:bg-primary/20 group-hover:border-primary group-hover:shadow-[0_0_18px_hsl(var(--primary)/0.4)] transition-all">
               <Sword className="w-5 h-5 text-primary" />
             </div>
             <div className="flex flex-col">
@@ -169,7 +169,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           )}
         </div>
 
-        {/* Bottom accent line — themed */}
+        {/* Bottom accent line */}
         <div className="absolute bottom-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-primary/50 to-transparent" />
       </header>
 
