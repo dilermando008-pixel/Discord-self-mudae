@@ -35,22 +35,42 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {/* Background layers */}
       <div className="fixed inset-0 z-0 pointer-events-none">
 
-        {/* Cyber grid texture — very subtle */}
+        {/* FULL-SCREEN ANIME SCENE — fills entire viewport */}
+        {theme.bgImage && (
+          <img
+            key={theme.bgImage}
+            src={`${import.meta.env.BASE_URL}images/${theme.bgImage}`}
+            alt=""
+            className="absolute inset-0 w-full h-full pointer-events-none select-none"
+            style={{
+              objectFit: "cover",
+              objectPosition: "center",
+              opacity: 0.55,
+            }}
+          />
+        )}
+
+        {/* Dark vignette overlay — keeps content readable */}
         <div
-          className="absolute inset-0 opacity-20 bg-cover bg-center"
-          style={{ backgroundImage: `url(${import.meta.env.BASE_URL}images/cyber-bg.png)` }}
+          className="absolute inset-0"
+          style={{
+            background: `
+              linear-gradient(180deg,
+                hsl(var(--background) / 0.72) 0%,
+                hsl(var(--background) / 0.45) 40%,
+                hsl(var(--background) / 0.45) 60%,
+                hsl(var(--background) / 0.80) 100%
+              ),
+              radial-gradient(ellipse 130% 100% at 50% 50%,
+                transparent 40%,
+                hsl(var(--background) / 0.60) 100%
+              )
+            `,
+          }}
         />
 
         {/* Theme color tint */}
         <div className="absolute inset-0 bg-primary/8 mix-blend-color" />
-
-        {/* Fine scanlines overlay */}
-        <div
-          className="absolute inset-0 opacity-[0.018]"
-          style={{
-            backgroundImage: `repeating-linear-gradient(0deg, transparent, transparent 3px, hsl(var(--primary)) 3px, hsl(var(--primary)) 4px)`,
-          }}
-        />
 
         {/* Top radial glow */}
         <div
@@ -62,13 +82,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
           className="absolute bottom-[-20%] right-[-10%] w-[50%] h-[50%] rounded-full blur-[130px]"
           style={{ background: theme.accentGlow.replace("0.3", "0.07") }}
         />
-        {/* Left side glow */}
-        <div
-          className="absolute top-[30%] left-[-15%] w-[40%] h-[40%] rounded-full blur-[110px]"
-          style={{ background: theme.glowColor.replace("0.35", "0.05") }}
-        />
 
-        {/* CHARACTER WATERMARK — large, anchored to bottom-right */}
+        {/* CHARACTER — large, anchored to bottom-right */}
         {isAuthenticated && (
           <>
             {/* Glow halo behind character */}
@@ -77,23 +92,23 @@ export function Layout({ children }: { children: React.ReactNode }) {
               style={{
                 width: "55vw",
                 height: "70vh",
-                background: `radial-gradient(ellipse 70% 60% at 70% 90%, ${theme.glowColor.replace("0.35", "0.22")} 0%, transparent 65%)`,
+                background: `radial-gradient(ellipse 70% 60% at 70% 90%, ${theme.glowColor.replace("0.35", "0.28")} 0%, transparent 65%)`,
               }}
             />
-            {/* Character image — sized by height so full body shows at correct scale */}
+            {/* Character image */}
             <img
               key={theme.image}
               src={`${import.meta.env.BASE_URL}images/${theme.image}`}
               alt=""
               className="absolute bottom-0 right-0 pointer-events-none select-none"
               style={{
-                height: "clamp(420px, 82vh, 900px)",
+                height: "clamp(460px, 88vh, 960px)",
                 width: "auto",
-                maxWidth: "55vw",
+                maxWidth: "58vw",
                 objectFit: "contain",
                 objectPosition: "bottom right",
-                opacity: 0.42,
-                filter: `drop-shadow(0 0 28px ${theme.glowColor}) drop-shadow(0 0 56px ${theme.glowColor.replace("0.35", "0.18")})`,
+                opacity: 0.62,
+                filter: `drop-shadow(0 0 32px ${theme.glowColor}) drop-shadow(0 0 64px ${theme.glowColor.replace("0.35", "0.20")})`,
                 maskImage: "linear-gradient(150deg, transparent 0%, transparent 8%, black 28%, black 100%)",
                 WebkitMaskImage: "linear-gradient(150deg, transparent 0%, transparent 8%, black 28%, black 100%)",
               }}

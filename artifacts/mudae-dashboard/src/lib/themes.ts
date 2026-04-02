@@ -6,6 +6,7 @@ export interface CharacterTheme {
   title: string;
   description: string;
   image: string;
+  bgImage: string;
   // CSS HSL values (without hsl())
   primary: string;
   accent: string;
@@ -28,6 +29,7 @@ export const THEMES: Record<ThemeId, CharacterTheme> = {
     title: "O Espadachim Negro",
     description: "Kirigaya Kazuto, o Black Swordsman. Dual Blades — a habilidade única de quem sobreviveu ao SAO.",
     image: "kirito.png",
+    bgImage: "bg-kirito.png",
     primary: "220 10% 82%",
     accent: "220 18% 55%",
     background: "220 18% 3%",
@@ -48,6 +50,7 @@ export const THEMES: Record<ThemeId, CharacterTheme> = {
     title: "A Raio-Relâmpago",
     description: "Asuna Yuuki, vice-líder dos Knights of the Blood. A espada mais rápida de Aincrad.",
     image: "asuna.png",
+    bgImage: "bg-asuna.png",
     primary: "2 85% 58%",
     accent: "28 95% 58%",
     background: "10 35% 4%",
@@ -68,6 +71,7 @@ export const THEMES: Record<ThemeId, CharacterTheme> = {
     title: "A Sniper do GGO",
     description: "Shino Asada, a sniper de elite do Gun Gale Online. Fria como o aço, precisa como uma bala.",
     image: "sinon.png",
+    bgImage: "bg-sinon.png",
     primary: "185 90% 46%",
     accent: "200 80% 65%",
     background: "195 40% 4%",
@@ -88,6 +92,7 @@ export const THEMES: Record<ThemeId, CharacterTheme> = {
     title: "Cavaleira da Integridade",
     description: "Alice Zuberg, a mais poderosa Cavaleira da Integridade. Portadora da Espada Dourada Divina.",
     image: "alice.png",
+    bgImage: "bg-alice.png",
     primary: "45 95% 56%",
     accent: "55 100% 72%",
     background: "40 30% 4%",
@@ -108,6 +113,7 @@ export const THEMES: Record<ThemeId, CharacterTheme> = {
     title: "A Espada Absoluta",
     description: "Yuuki Konno, a Espada Absoluta. Invicta em 67 duelos. A guerreira mais forte de ALfheim.",
     image: "yuuki.png",
+    bgImage: "bg-yuuki.png",
     primary: "272 82% 62%",
     accent: "290 90% 68%",
     background: "268 35% 4%",
@@ -128,6 +134,7 @@ export const THEMES: Record<ThemeId, CharacterTheme> = {
     title: "Cavaleiro da Rosa Azul",
     description: "Eugeo, portador da Espada Sagrada Rosa Azul. Cavaleiro da Integridade e o melhor amigo de Kirito.",
     image: "eugeo.png",
+    bgImage: "bg-eugeo.png",
     primary: "210 88% 60%",
     accent: "195 80% 72%",
     background: "215 38% 4%",
@@ -148,6 +155,7 @@ export const THEMES: Record<ThemeId, CharacterTheme> = {
     title: "A Rainha do Tabuleiro",
     description: "Arisu Sakayanagi, gênia de classe A e filha do presidente do conselho. Fria, calculista e sempre um passo à frente.",
     image: "arisu.png",
+    bgImage: "bg-arisu.png",
     primary: "340 72% 62%",
     accent: "32 82% 62%",
     background: "340 25% 3%",
@@ -168,6 +176,7 @@ export const THEMES: Record<ThemeId, CharacterTheme> = {
     title: "A Fera das Sombras",
     description: "Delta, terceira das Sete Sombras de Shadow Garden. Feroz como uma loba, olhos violeta e garra dourada — letal acima de tudo.",
     image: "delta.png",
+    bgImage: "bg-delta.png",
     primary: "265 72% 65%",
     accent: "44 88% 54%",
     background: "262 22% 3%",
@@ -188,6 +197,7 @@ export const THEMES: Record<ThemeId, CharacterTheme> = {
     title: "A Farmacêutica da Corte",
     description: "Maomao, a apotecária curiosa da corte imperial. Dança sob o céu estrelado com segredos que só ela conhece.",
     image: "maomao.png",
+    bgImage: "bg-maomao.png",
     primary: "318 62% 62%",
     accent: "248 58% 68%",
     background: "248 30% 4%",
@@ -208,6 +218,7 @@ export const THEMES: Record<ThemeId, CharacterTheme> = {
     title: "O Filho das Estrelas",
     description: "Aqua Hoshino, reencarnado com memórias do outro mundo. Olhos de estrela que carregam vingança e um segredo que ninguém pode ver.",
     image: "aqua.png",
+    bgImage: "bg-aqua.png",
     primary: "183 90% 52%",
     accent: "218 85% 62%",
     background: "195 28% 3%",
@@ -228,6 +239,7 @@ export const THEMES: Record<ThemeId, CharacterTheme> = {
     title: "O Senhor dos Demônios",
     description: "Rimuru Tempest em sua forma Demon Lord. Olhos de chama laranja atrás da máscara — uma existência que transcende os mortais.",
     image: "rimuru.png",
+    bgImage: "bg-rimuru.png",
     primary: "272 78% 65%",
     accent: "185 88% 55%",
     background: "268 25% 3%",
@@ -248,6 +260,7 @@ export const THEMES: Record<ThemeId, CharacterTheme> = {
     title: "A Quinta Quintupleta",
     description: "Itsuki Nakano, a quintupleta número cinco. Cabelo vermelho como fogo, olhos azuis como o céu — e estrelas douradas que só ela usa.",
     image: "itsuki.png",
+    bgImage: "bg-itsuki.png",
     primary: "4 82% 62%",
     accent: "215 82% 65%",
     background: "3 22% 3%",
