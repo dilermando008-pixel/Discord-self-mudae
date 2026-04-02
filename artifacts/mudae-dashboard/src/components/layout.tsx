@@ -68,34 +68,37 @@ export function Layout({ children }: { children: React.ReactNode }) {
           style={{ background: theme.glowColor.replace("0.35", "0.05") }}
         />
 
-        {/* CHARACTER WATERMARK — large, centered, masked with gradient */}
+        {/* CHARACTER WATERMARK — full-height transparent cutout on the right */}
         {isAuthenticated && (
           <div
-            className="absolute inset-0 flex items-end justify-end pointer-events-none select-none"
+            className="absolute bottom-0 right-0 pointer-events-none select-none"
             aria-hidden="true"
+            style={{
+              width: "clamp(280px, 38vw, 580px)",
+              height: "92vh",
+            }}
           >
-            {/* Right-side tall character silhouette */}
+            {/* Glow halo behind character */}
             <div
-              className="relative"
+              className="absolute inset-x-0 bottom-0 h-full"
               style={{
-                width: "clamp(320px, 35vw, 560px)",
-                height: "100vh",
+                background: `radial-gradient(ellipse 60% 70% at 60% 80%, ${theme.glowColor.replace("0.35", "0.18")} 0%, transparent 70%)`,
               }}
-            >
-              <img
-                src={`${import.meta.env.BASE_URL}images/${theme.image}`}
-                alt=""
-                className="absolute bottom-0 right-0 w-full h-full object-contain object-bottom"
-                style={{
-                  maskImage: "linear-gradient(to right, transparent 0%, black 30%, black 80%, transparent 100%), linear-gradient(to top, black 0%, black 50%, transparent 100%)",
-                  WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 30%, black 80%, transparent 100%), linear-gradient(to top, black 0%, black 50%, transparent 100%)",
-                  maskComposite: "intersect",
-                  WebkitMaskComposite: "source-in",
-                  opacity: 0.18,
-                  filter: `drop-shadow(0 0 40px ${theme.glowColor}) drop-shadow(0 0 80px ${theme.glowColor.replace("0.35","0.15")})`,
-                }}
-              />
-            </div>
+            />
+            {/* The character itself — transparent PNG, fades out at top and left edges */}
+            <img
+              src={`${import.meta.env.BASE_URL}images/${theme.image}`}
+              alt=""
+              className="absolute bottom-0 right-0 h-full w-full object-contain object-bottom"
+              style={{
+                opacity: 0.28,
+                maskImage: "linear-gradient(to right, transparent 0%, black 18%, black 100%), linear-gradient(to bottom, transparent 0%, black 12%, black 100%)",
+                WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 18%, black 100%), linear-gradient(to bottom, transparent 0%, black 12%, black 100%)",
+                maskComposite: "intersect",
+                WebkitMaskComposite: "source-in",
+                filter: `drop-shadow(0 0 32px ${theme.glowColor}) drop-shadow(0 8px 48px ${theme.glowColor.replace("0.35", "0.20")})`,
+              }}
+            />
           </div>
         )}
       </div>
