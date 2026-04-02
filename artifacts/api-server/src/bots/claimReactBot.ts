@@ -204,12 +204,17 @@ function extractNamesFromEmbed(embed: any): string[] {
     .map((line: string) => {
       let l = line.replace(/[\u200b\u200c\u200d\u00ad]/g, "").trim();
 
-      // Ignora linhas de paginação ("Page 1 / 4")
+      // Ignora linhas de stats e paginação
+      if (/^(AVG|Top|Total|kakera|Page)\s*[:\/]/i.test(l)) return "";
       if (/^page\s+\d/i.test(l)) return "";
 
-      // Formato ranking com 💞: "#946-Aventurine💞 => dono - Série" → extrai só o nome
-      const rankMatch = l.match(/^#[\d.,]+-(.+?)💞/);
-      if (rankMatch) return rankMatch[1].trim();
+      // Formato ranking moderno: "#2 - Zero Two 💗 => dono ..." (espaços, qualquer emoji)
+      const rankMatchNew = l.match(/^#[\d.,]+\s*-\s*(.+?)\s+\S+\s+=>/);
+      if (rankMatchNew) return rankMatchNew[1].trim();
+
+      // Formato ranking clássico sem espaços: "#946-Aventurine💞 => dono"
+      const rankMatchOld = l.match(/^#[\d.,]+-(.+?)[\u{1F490}-\u{1F4FF}\u{2764}]/u);
+      if (rankMatchOld) return rankMatchOld[1].trim();
 
       // Formato $wly!= / soul list: "Nome ✅⭐🔒 +100% (Soulkeys: X.XXX)"
       // Remove (Soulkeys: ...) e variações
