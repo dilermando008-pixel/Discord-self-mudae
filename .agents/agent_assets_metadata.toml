@@ -36,3 +36,21 @@ id = "NS0Nd56nLU-8k5z0QWV_j"
 uri = "file://artifacts/mudae-dashboard/public/images/eugeo.png"
 type = "image"
 title = "eugeo sao character"
+
+[[generated]]
+id = "zbQcuyKrGnBSGporhw70Q"
+uri = "file://artifacts/mudae-dashboard/public/images/arisu.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "ZMZObyCHN_slkdNrMMgli"
+uri = "file://artifacts/mudae-dashboard/public/images/delta.png"
+type = "image"
+title = "generated_image"
+
+[[generated]]
+id = "mutdjILarijBBJMXsBhag"
+uri = "file://artifacts/mudae-dashboard/public/images/maomao.png"
+type = "image"
+title = "generated_image"

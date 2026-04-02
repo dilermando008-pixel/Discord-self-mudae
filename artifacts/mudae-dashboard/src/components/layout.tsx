@@ -63,18 +63,43 @@ export function Layout({ children }: { children: React.ReactNode }) {
           className="absolute top-[40%] left-[-12%] w-[35%] h-[35%] rounded-full blur-[100px]"
           style={{ background: `${theme.glowColor.replace("0.35", "0.06")}` }}
         />
-        {/* Character decorative image — right side */}
+        {/* Character decorative images — multiple positions */}
         {isAuthenticated && (
-          <div
-            className="absolute bottom-0 right-0 w-[300px] h-[450px] pointer-events-none select-none"
-            style={{ opacity: 0.08 }}
-          >
-            <img
-              src={`${import.meta.env.BASE_URL}images/${theme.image}`}
-              alt={theme.name}
-              className="w-full h-full object-contain object-bottom"
-            />
-          </div>
+          <>
+            {/* Bottom-right — main character, larger */}
+            <div
+              className="absolute bottom-0 right-0 w-[340px] h-[500px] pointer-events-none select-none"
+              style={{ opacity: 0.13 }}
+            >
+              <img
+                src={`${import.meta.env.BASE_URL}images/${theme.image}`}
+                alt={theme.name}
+                className="w-full h-full object-contain object-bottom"
+              />
+            </div>
+            {/* Bottom-left — mirrored, more faded */}
+            <div
+              className="absolute bottom-0 left-0 w-[260px] h-[390px] pointer-events-none select-none"
+              style={{ opacity: 0.07, transform: "scaleX(-1)" }}
+            >
+              <img
+                src={`${import.meta.env.BASE_URL}images/${theme.image}`}
+                alt={theme.name}
+                className="w-full h-full object-contain object-bottom"
+              />
+            </div>
+            {/* Top-right corner — small, very faded, rotated */}
+            <div
+              className="absolute top-16 right-0 w-[180px] h-[260px] pointer-events-none select-none"
+              style={{ opacity: 0.05, transform: "scaleX(-1) rotate(5deg)", transformOrigin: "top right" }}
+            >
+              <img
+                src={`${import.meta.env.BASE_URL}images/${theme.image}`}
+                alt={theme.name}
+                className="w-full h-full object-contain object-top"
+              />
+            </div>
+          </>
         )}
       </div>
 
