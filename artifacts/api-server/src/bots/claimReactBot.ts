@@ -201,14 +201,23 @@ function extractNamesFromEmbed(embed: any): string[] {
   // e split por quebras de linha / "$"
   return desc
     .split(/\n/)
-    .map((line: string) =>
-      line
-        .replace(/[\u200b\u200c\u200d\u00ad]/g, "")   // zero-width chars
-        .replace(/^\s*\$\s*/, "")                       // cifrão inicial (personagem superada)
-        .replace(/\s*\*\*\s*/g, "")                     // bold do Discord
-        .replace(/\s*⭐\s*/g, "")                        // estrela de likelist
-        .trim()
-    )
+    .map((line: string) => {
+      let l = line
+        .replace(/[\u200b\u200c\u200d\u00ad]/g, "") // zero-width chars
+        .replace(/^\s*\$\s*/, "");                   // cifrão inicial (superada)
+
+      // Remove alias ANTES de limpar bold/estrelas (o pipe fica com espaços intactos)
+      const pipeIdx = l.indexOf(" | ");
+      if (pipeIdx !== -1) l = l.slice(0, pipeIdx);
+
+      // Agora limpa decoradores restantes
+      l = l
+        .replace(/\s*\*\*\s*/g, "")
+        .replace(/\s*⭐\s*/g, "")
+        .trim();
+
+      return l;
+    })
     .filter((name: string) => name.length > 0 && name.length < 80);
 }
 
