@@ -259,19 +259,39 @@ async function syncClaimReactBot(username: string) {
     console.log(`[AdminController] Comandos !c / !pr habilitados para admin "${username}"`);
   }
 
+  // Gerencia o intervalo do Giro diretamente (sem reiniciar o ClaimReactBot)
   const onSelfCommand = async (cmd: "start" | "stop"): Promise<{ active: boolean }> => {
     try {
       const st = await getDbStatus(username);
       if (cmd === "start") {
         st.autoGiro = true;
         await saveDbStatus(username, st);
-        await startBot(username, "autoGiro");
+        // Inicia o intervalo diretamente sem recriar o ClaimReactBot
+        const currentSettings = await getDbSettings(username);
+        const giroChans = getChannels(currentSettings.channels.autoGiro);
+        if (giroChans.length) {
+          const intervals = getUserIntervals(username);
+          stopBotInterval(username, "autoGiro");
+          const giroToken = await getDiscordToken(username);
+          const run = async () => {
+            try {
+              for (const ch of giroChans) {
+                await sendDiscordMessage(giroToken, ch, currentSettings.giroCommand);
+                await delay(800);
+              }
+            } catch (e: any) {
+              console.error(`[Giro] Erro no loop de ${username}: ${e?.message}`);
+            }
+          };
+          run();
+          intervals["autoGiro"] = setInterval(() => { run(); }, currentSettings.giroInterval);
+        }
         console.log(`[SelfCommand] Auto Giro LIGADO para ${username}`);
         return { active: true };
       } else {
         st.autoGiro = false;
         await saveDbStatus(username, st);
-        await stopBot(username, "autoGiro");
+        stopBotInterval(username, "autoGiro");
         console.log(`[SelfCommand] Auto Giro DESLIGADO para ${username}`);
         return { active: false };
       }

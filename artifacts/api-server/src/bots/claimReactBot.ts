@@ -459,22 +459,46 @@ export class ClaimReactBot {
             try {
               const result = await this.config.onSelfCommand(cmd);
               const E = String.fromCharCode(27);
-              const R   = `${E}[0m`;
-              const RED = `${E}[1;31m`;
-              const GRN = `${E}[1;32m`;
-              const YEL = `${E}[1;33m`;
-              const WHT = `${E}[0;37m`;
-              const W = "─".repeat(35);
-              const statusColor = result.active ? GRN : RED;
-              const statusLabel = result.active ? "LIGADO  ✔" : "DESLIGADO ✘";
-              const icon = result.active ? "▶" : "■";
-              const ansi = [
-                `${RED}┌${W}┐${R}`,
-                `${RED}│${R}  ${YEL}${icon}  Auto Giro  ${statusColor}${statusLabel}${R}`,
-                `${RED}│${R}  ${WHT}Conta: ${this.client.user?.username ?? "?"}${R}`,
-                `${RED}└${W}┘${R}`,
-              ].join("\n");
-              try { await (msg.channel as any).send("```ansi\n" + ansi + "\n```"); } catch {}
+              const R    = `${E}[0m`;
+              const BOLD = `${E}[1m`;
+              const RED  = `${E}[1;31m`;
+              const GRN  = `${E}[1;32m`;
+              const CYN  = `${E}[1;36m`;
+              const YEL  = `${E}[1;33m`;
+              const WHT  = `${E}[0;37m`;
+              const W = "═".repeat(33);
+              if (result.active) {
+                // Mensagem de LIGADO — bordas verdes
+                const GN = `${E}[0;32m`;
+                const ansi = [
+                  `${GN}╔${W}╗${R}`,
+                  `${GN}║${R}                                 ${GN}║${R}`,
+                  `${GN}║${R}   ${GRN}${BOLD}▶  AUTO GIRO  LIGADO  ✔${R}          ${GN}║${R}`,
+                  `${GN}║${R}   ${WHT}Conta: ${CYN}${this.client.user?.username ?? "?"}${R}`,
+                  `${GN}║${R}                                 ${GN}║${R}`,
+                  `${GN}╚${W}╝${R}`,
+                ].join("\n");
+                try {
+                  await (msg.channel as any).send("```ansi\n" + ansi + "\n```");
+                } catch (sendErr: any) {
+                  console.error(`[SelfCommand] Falha ao enviar mensagem: ${sendErr?.message}`);
+                }
+              } else {
+                // Mensagem de DESLIGADO — bordas vermelhas
+                const ansi = [
+                  `${RED}╔${W}╗${R}`,
+                  `${RED}║${R}                                 ${RED}║${R}`,
+                  `${RED}║${R}   ${YEL}${BOLD}■  AUTO GIRO  DESLIGADO  ✘${R}       ${RED}║${R}`,
+                  `${RED}║${R}   ${WHT}Conta: ${CYN}${this.client.user?.username ?? "?"}${R}`,
+                  `${RED}║${R}                                 ${RED}║${R}`,
+                  `${RED}╚${W}╝${R}`,
+                ].join("\n");
+                try {
+                  await (msg.channel as any).send("```ansi\n" + ansi + "\n```");
+                } catch (sendErr: any) {
+                  console.error(`[SelfCommand] Falha ao enviar mensagem: ${sendErr?.message}`);
+                }
+              }
             } catch (e: any) {
               console.error(`[SelfCommand] Erro: ${e?.message}`);
             }
