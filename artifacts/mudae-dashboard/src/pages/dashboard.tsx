@@ -4,8 +4,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   Pickaxe, RotateCw, Zap, Heart, Settings2, Server, Cpu,
   Save, Loader2, Plus, Trash2, ChevronDown, ChevronUp,
-  Clock, List, Sparkles, ShieldCheck, Shield, User, LogOut, Hash, Terminal, KeyRound, Gem, Star, Palette, CheckCircle2,
+  Clock, List, Sparkles, ShieldCheck, Shield, User, LogOut, Hash, Terminal, KeyRound, Gem, Star, Palette, CheckCircle2, Tv,
 } from "lucide-react";
+import AnimePage from "./anime-page";
 import { useTheme } from "@/lib/theme-context";
 import { THEMES, THEME_ORDER, type ThemeId } from "@/lib/themes";
 import {
@@ -59,7 +60,7 @@ const BOTS: {
 export default function Dashboard() {
   const { isAuthenticated, username, isAdmin, token, logout } = useAuth();
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<"bots" | "config" | "profile" | "accounts" | "tema">("bots");
+  const [activeTab, setActiveTab] = useState<"bots" | "config" | "profile" | "accounts" | "tema" | "anime">("bots");
 
   const { data: statusData, isLoading: isStatusLoading } = useGetBotStatus({
     query: { refetchInterval: 5000, enabled: isAuthenticated },
@@ -103,7 +104,7 @@ export default function Dashboard() {
 
       {/* Tabs */}
       <div className="flex gap-1 border-b border-border/40 flex-wrap">
-        {(["bots", "config", "profile", "tema", ...(isAdmin ? ["accounts"] : [])] as const).map((tab) => (
+        {(["bots", "config", "profile", "tema", "anime", ...(isAdmin ? ["accounts"] : [])] as const).map((tab) => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab as any)}
@@ -113,7 +114,8 @@ export default function Dashboard() {
             )}
           >
             {tab === "tema" && <Palette className="w-3.5 h-3.5" />}
-            {tab === "bots" ? "Bots" : tab === "config" ? "Configuração" : tab === "profile" ? "Minha Conta" : tab === "tema" ? "Tema" : "Contas"}
+            {tab === "anime" && <Tv className="w-3.5 h-3.5" />}
+            {tab === "bots" ? "Bots" : tab === "config" ? "Configuração" : tab === "profile" ? "Minha Conta" : tab === "tema" ? "Tema" : tab === "anime" ? "Anime" : "Contas"}
           </button>
         ))}
       </div>
@@ -153,6 +155,11 @@ export default function Dashboard() {
         {activeTab === "tema" && (
           <motion.div key="tema" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.3 }}>
             <ThemeSection />
+          </motion.div>
+        )}
+        {activeTab === "anime" && (
+          <motion.div key="anime" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.3 }}>
+            <AnimePage />
           </motion.div>
         )}
       </AnimatePresence>

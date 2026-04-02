@@ -4,6 +4,7 @@ import authRouter from "./auth";
 import usersRouter from "./users";
 import botsRouter from "./bots";
 import configRouter from "./config";
+import animeRouter from "./anime";
 
 const router: IRouter = Router();
 
@@ -12,5 +13,6 @@ router.use(authRouter);
 router.use(usersRouter);
 router.use(botsRouter);
 router.use(configRouter);
+router.use(animeRouter);
 
 export default router;
