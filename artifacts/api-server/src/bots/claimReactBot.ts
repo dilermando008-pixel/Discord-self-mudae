@@ -908,78 +908,84 @@ export class ClaimReactBot {
     });
 
     // ============================================================
-    // AUTO SPHERE VIA EDIÇÃO: Mudae pode adicionar o botão de esfera
-    // editando a mensagem de roll existente (messageUpdate)
+    // AUTO SPHERE VIA EDIÇÃO + EXTRAÇÃO DE PÁGINAS (!r / !o)
+    // Mudae edita a mensagem de roll ao navegar com ➡️
     // ============================================================
     this.client.on("messageUpdate", async (_oldMsg, newMsg) => {
-      try {
-        if (!this.config.enableAutoSphere) return;
-        const msg: any = newMsg.partial ? await newMsg.fetch().catch(() => null) : newMsg;
-        if (!msg) return;
-        if (msg.author?.id !== MUDAE_ID) return;
+      // ---- AUTO SPHERE: cada bloco usa IIFE para que return não saia do handler ----
+      await (async () => {
+        try {
+          if (!this.config.enableAutoSphere) return;
+          const msg: any = newMsg.partial ? await newMsg.fetch().catch(() => null) : newMsg;
+          if (!msg) return;
+          if (msg.author?.id !== MUDAE_ID) return;
 
-        const channelId: string = msg.channel?.id ?? msg.channelId ?? "";
-        const isReactChannel = this.config.reactChannelIds.includes(channelId);
-        const isSphereChannel = this.config.sphereChannelIds.includes(channelId);
-        if (!isReactChannel && !isSphereChannel) return;
+          const channelId: string = msg.channel?.id ?? msg.channelId ?? "";
+          const isReactChannel = this.config.reactChannelIds.includes(channelId);
+          const isSphereChannel = this.config.sphereChannelIds.includes(channelId);
+          if (!isReactChannel && !isSphereChannel) return;
 
-        const components: any[] = msg.components ?? [];
-        for (const row of components) {
-          for (const button of (row.components ?? [])) {
-            const isBtn = button.type === "BUTTON" || button.type === 2;
-            if (!isBtn || button.disabled) continue;
-            const emojiName: string = button.emoji?.name ?? "";
-            const customId: string = button.customId ?? "";
-            if (!isSphereButton(customId, emojiName)) continue;
+          const components: any[] = msg.components ?? [];
+          for (const row of components) {
+            for (const button of (row.components ?? [])) {
+              const isBtn = button.type === "BUTTON" || button.type === 2;
+              if (!isBtn || button.disabled) continue;
+              const emojiName: string = button.emoji?.name ?? "";
+              const customId: string = button.customId ?? "";
+              if (!isSphereButton(customId, emojiName)) continue;
 
-            // Evita clicar na mesma mensagem duas vezes
-            const sphereKey = `sphere_${msg.id}_${customId}`;
-            if (this.processedMessages.has(sphereKey)) continue;
-            this.processedMessages.add(sphereKey);
+              const sphereKey = `sphere_${msg.id}_${customId}`;
+              if (this.processedMessages.has(sphereKey)) continue;
+              this.processedMessages.add(sphereKey);
 
-            console.log(`[AutoSphere] 🌟 Ourosfera "${emojiName}" via edição no canal ${channelId}! Clicando...`);
-            try {
-              await msg.clickButton(button.customId);
-              console.log(`[AutoSphere] ✅ Ourosfera "${emojiName}" clicada (via edição)!`);
-            } catch (e: any) {
-              const errMsg: string = e?.message ?? "";
-              if (errMsg.includes("No responsed") || errMsg.includes("response")) {
-                console.log(`[AutoSphere] ⏱️ Ourosfera "${emojiName}" — outro clicou primeiro`);
-              } else {
-                console.error(`[AutoSphere] ❌ Erro ao clicar ourosfera "${emojiName}": ${errMsg}`);
+              console.log(`[AutoSphere] 🌟 Ourosfera "${emojiName}" via edição no canal ${channelId}! Clicando...`);
+              try {
+                await msg.clickButton(button.customId);
+                console.log(`[AutoSphere] ✅ Ourosfera "${emojiName}" clicada (via edição)!`);
+              } catch (e: any) {
+                const errMsg: string = e?.message ?? "";
+                if (errMsg.includes("No responsed") || errMsg.includes("response")) {
+                  console.log(`[AutoSphere] ⏱️ Ourosfera "${emojiName}" — outro clicou primeiro`);
+                } else {
+                  console.error(`[AutoSphere] ❌ Erro ao clicar ourosfera "${emojiName}": ${errMsg}`);
+                }
               }
             }
           }
+        } catch (e: any) {
+          console.error("[AutoSphere] Erro em messageUpdate:", e?.message);
         }
-      } catch (e: any) {
-        console.error("[AutoSphere] Erro em messageUpdate:", e?.message);
-      }
+      })();
 
-      // ---- EXTRAÇÃO DE PÁGINAS via edição: ?r / ?o ----
-      // Quando o usuário clica em ➡️ numa mensagem do Mudae, o Mudae edita o embed.
-      // Aqui detectamos isso e acumulamos os nomes na sessão ativa.
-      try {
-        const userId = this.client.user?.id;
-        if (!userId) return;
-        const session = this.extractSessions.get(userId);
-        if (!session) return;
+      // ---- EXTRAÇÃO DE PÁGINAS: !r / !o ----
+      // Mudae edita o embed ao navegar com ➡️ — acumulamos os nomes por sessão.
+      await (async () => {
+        try {
+          const userId = this.client.user?.id;
+          if (!userId) return;
+          const session = this.extractSessions.get(userId);
+          if (!session) return;
 
-        const updatedMsg: any = newMsg.partial ? await newMsg.fetch().catch(() => null) : newMsg;
-        if (!updatedMsg) return;
-        if (updatedMsg.author?.id !== MUDAE_ID) return;
-        if (updatedMsg.id !== session.mudaeMsgId) return;
+          // Usa o newMsg diretamente se não for partial, senão faz fetch
+          const updatedMsg: any = newMsg.partial ? await (newMsg as any).fetch().catch(() => null) : newMsg;
+          if (!updatedMsg) return;
+          if (updatedMsg.author?.id !== MUDAE_ID) return;
+          if (updatedMsg.id !== session.mudaeMsgId) return;
 
-        const embed = updatedMsg.embeds?.[0];
-        if (!embed) return;
+          const embed = updatedMsg.embeds?.[0];
+          if (!embed) return;
 
-        const newNames = extractNamesFromEmbed(embed);
-        const beforeCount = session.names.size;
-        for (const name of newNames) session.names.add(name);
-        const added = session.names.size - beforeCount;
-        session.pageCount++;
+          const newNames = extractNamesFromEmbed(embed);
+          const beforeCount = session.names.size;
+          for (const name of newNames) session.names.add(name);
+          const added = session.names.size - beforeCount;
+          session.pageCount++;
 
-        console.log(`[Extract] 📄 Página ${session.pageCount} detectada — +${added} nomes (total: ${session.names.size})`);
-      } catch {}
+          console.log(`[Extract] 📄 Página ${session.pageCount} detectada — +${added} nomes (total: ${session.names.size})`);
+        } catch (e: any) {
+          console.error("[Extract] Erro em messageUpdate:", e?.message);
+        }
+      })();
     });
 
     try {
