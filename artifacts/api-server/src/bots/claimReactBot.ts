@@ -214,6 +214,7 @@ function extractNamesFromEmbed(embed: any): string[] {
       l = l
         .replace(/\s*\*\*\s*/g, "")
         .replace(/\s*⭐\s*/g, "")
+        .replace(/\s+\d+x\s*$/i, "") // remove sufixo de quantidade " 8x", " 7x" ($sl)
         .trim();
 
       return l;
