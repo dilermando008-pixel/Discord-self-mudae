@@ -76,7 +76,7 @@ async function sendDiscordMessage(token: string, channelId: string, content: str
 }
 
 function getChannels(raw: string): string[] {
-  return raw.split(",").map((c) => c.trim()).filter(Boolean);
+  return [...new Set(raw.split(",").map((c) => c.trim()).filter(Boolean))];
 }
 
 async function getDbSettings(username: string): Promise<BotSettings> {
