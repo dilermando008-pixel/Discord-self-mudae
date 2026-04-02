@@ -11,13 +11,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 
-const API_URL = import.meta.env.VITE_API_URL as string;
+const BASE = import.meta.env.BASE_URL as string;
 function authHeaders() {
-  const t = localStorage.getItem("auth_token");
+  const t = localStorage.getItem("mudae_token");
   return { Authorization: `Bearer ${t}`, "Content-Type": "application/json" };
 }
 async function apiFetch(path: string) {
-  const r = await fetch(`${API_URL}${path}`, { headers: authHeaders() });
+  const url = `${BASE}${path.replace(/^\//, "")}`;
+  const r = await fetch(url, { headers: authHeaders() });
   if (!r.ok) throw new Error(await r.text());
   return r.json();
 }
