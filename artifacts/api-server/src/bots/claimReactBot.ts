@@ -208,17 +208,14 @@ function extractNamesFromEmbed(embed: any): string[] {
       if (/^(AVG|Top|Total|kakera)\b/i.test(l)) return "";
       if (/^page\s+\d/i.test(l)) return "";
 
-      // Formato ranking com dono: "#2 - Zero Two 💗 => dono ..." ou "#946-Aventurine💞 => dono"
-      if (l.includes(" => ")) {
-        // Com espaços e qualquer emoji coração antes de =>
-        const m = l.match(/^#[\d.,]+\s*-\s*(.+?)\s+\S+\s+=>/);
+      // Formato ranking COM dono (contém "=>"): "#2-Zero Two💗=> dono" ou "#2 - Zero Two 💗 => dono"
+      if (l.includes("=>")) {
+        // Captura tudo entre "#N-" e o emoji/espaço imediatamente antes de "=>"
+        const m = l.match(/^#[\d.,]+\s*-\s*(.+?)\s*[\u{1F300}-\u{1FAFF}\u2764\u2665]?\s*=>/u);
         if (m) return m[1].trim();
-        // Sem espaços (formato clássico)
-        const m2 = l.match(/^#[\d.,]+-(.+?)[\u{1F490}-\u{1F4FF}\u{2764}]/u);
-        if (m2) return m2[1].trim();
       }
 
-      // Formato ranking sem dono: "#1 - Hatsune Miku 4x | 🖼️" / "#10 - Satoru Gojo" / "#15 - Mikasa 5x"
+      // Formato ranking SEM dono: "#1 - Hatsune Miku 4x | 🖼️" / "#10 - Satoru Gojo" / "#15 - Mikasa 5x"
       const rankPrefix = l.match(/^#[\d.,]+\s*-\s*(.+)/);
       if (rankPrefix) {
         let name = rankPrefix[1];
