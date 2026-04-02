@@ -59,7 +59,6 @@ const BOTS: {
 export default function Dashboard() {
   const { isAuthenticated, username, isAdmin, token, logout } = useAuth();
   const queryClient = useQueryClient();
-  const { themeId, theme } = useTheme();
   const [activeTab, setActiveTab] = useState<"bots" | "config" | "profile" | "accounts" | "tema">("bots");
 
   const { data: statusData, isLoading: isStatusLoading } = useGetBotStatus({
@@ -100,65 +99,6 @@ export default function Dashboard() {
             <LogOut className="w-4 h-4" /> Sair
           </Button>
         </div>
-      </div>
-
-      {/* SAO Characters Showcase — clique para trocar tema */}
-      <div className="w-full overflow-x-auto pb-1 -mx-1 px-1">
-        <div className="flex gap-3 min-w-max">
-          {THEME_ORDER.map((tid) => {
-            const t = THEMES[tid];
-            const isActive = themeId === tid;
-            return (
-              <button
-                key={tid}
-                onClick={() => setActiveTab("tema")}
-                title={`Ver temas — ${t.name}`}
-                className={cn(
-                  "relative flex flex-col items-center rounded-xl overflow-hidden transition-all duration-300 cursor-pointer group",
-                  "border backdrop-blur-md",
-                  isActive
-                    ? "scale-105 z-10"
-                    : "opacity-60 hover:opacity-90 hover:scale-102"
-                )}
-                style={{
-                  width: 110,
-                  flexShrink: 0,
-                  borderColor: isActive ? `hsl(${t.primary})` : `hsl(${t.primary} / 0.35)`,
-                  background: `linear-gradient(to bottom, hsl(${t.background}), hsl(${t.secondary}))`,
-                  boxShadow: isActive ? `0 0 24px ${t.glowColor}` : undefined,
-                }}
-              >
-                {/* Active crown */}
-                {isActive && (
-                  <div className="absolute top-1.5 right-1.5 z-20">
-                    <CheckCircle2 className="w-4 h-4" style={{ color: `hsl(${t.primary})` }} />
-                  </div>
-                )}
-                {/* Top bracket decoration */}
-                <div className="absolute top-0 left-0 w-3 h-3 border-t-2 border-l-2 rounded-tl-xl" style={{ borderColor: `hsl(${t.primary})` }} />
-                <div className="absolute top-0 right-0 w-3 h-3 border-t-2 border-r-2 rounded-tr-xl" style={{ borderColor: `hsl(${t.primary})` }} />
-                <img
-                  src={`${import.meta.env.BASE_URL}images/${t.image}`}
-                  alt={t.name}
-                  className="w-full object-cover object-top"
-                  style={{ height: 140, objectPosition: "top center" }}
-                />
-                {/* Name tag */}
-                <div className="w-full px-2 py-1.5 text-center border-t border-white/10 bg-black/30">
-                  <span className="font-title text-xs font-bold uppercase tracking-widest" style={{ color: `hsl(${t.primary})` }}>
-                    {t.name}
-                  </span>
-                </div>
-                {/* Bottom brackets */}
-                <div className="absolute bottom-0 left-0 w-3 h-3 border-b-2 border-l-2 rounded-bl-xl" style={{ borderColor: `hsl(${t.primary})` }} />
-                <div className="absolute bottom-0 right-0 w-3 h-3 border-b-2 border-r-2 rounded-br-xl" style={{ borderColor: `hsl(${t.primary})` }} />
-              </button>
-            );
-          })}
-        </div>
-        <p className="text-[10px] text-muted-foreground mt-2 font-display uppercase tracking-widest">
-          Clique em um personagem para escolher seu tema
-        </p>
       </div>
 
       {/* Tabs */}
