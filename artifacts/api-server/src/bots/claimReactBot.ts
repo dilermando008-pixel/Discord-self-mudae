@@ -210,9 +210,13 @@ function extractNamesFromEmbed(embed: any): string[] {
 
       // Formato ranking COM dono (contém "=>"): "#2-Zero Two💗=> dono" ou "#2 - Zero Two 💗 => dono"
       if (l.includes("=>")) {
-        // Captura tudo entre "#N-" e o emoji/espaço imediatamente antes de "=>"
-        const m = l.match(/^#[\d.,]+\s*-\s*(.+?)\s*[\u{1F300}-\u{1FAFF}\u2764\u2665]?\s*=>/u);
-        if (m) return m[1].trim();
+        // Pega tudo ANTES do "=>" e remove o prefixo "#rank-" ou "#rank - "
+        let name = l.slice(0, l.indexOf("=>")).trim();
+        // Remove prefixo de rank: "#2-", "#14.464-", "#2 - ", "#2 – " (hífens normais/em-dash/en-dash)
+        name = name.replace(/^#[\d.,]+\s*[-–—]\s*/, "");
+        // Remove emoji no final (surrogates e símbolos de coração)
+        name = name.replace(/[\uD800-\uDFFF\u2764\u2665\uFE0F\s]+$/, "").trim();
+        if (name.length > 0 && name.length < 80) return name;
       }
 
       // Formato ranking SEM dono: "#1 - Hatsune Miku 4x | 🖼️" / "#10 - Satoru Gojo" / "#15 - Mikasa 5x"
