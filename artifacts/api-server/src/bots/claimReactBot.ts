@@ -202,15 +202,20 @@ function extractNamesFromEmbed(embed: any): string[] {
   return desc
     .split(/\n/)
     .map((line: string) => {
-      let l = line
-        .replace(/[\u200b\u200c\u200d\u00ad]/g, "") // zero-width chars
-        .replace(/^\s*\$\s*/, "");                   // cifrão inicial (superada)
+      let l = line.replace(/[\u200b\u200c\u200d\u00ad]/g, "").trim();
+
+      // Formato ranking: "#946-Aventurine💞 => dono - Série" → extrai só o nome
+      const rankMatch = l.match(/^#[\d.,]+-(.+?)💞/);
+      if (rankMatch) return rankMatch[1].trim();
+
+      // Remove cifrão inicial (personagem superada)
+      l = l.replace(/^\s*\$\s*/, "");
 
       // Remove alias ANTES de limpar bold/estrelas (o pipe fica com espaços intactos)
       const pipeIdx = l.indexOf(" | ");
       if (pipeIdx !== -1) l = l.slice(0, pipeIdx);
 
-      // Agora limpa decoradores restantes
+      // Limpa decoradores restantes
       l = l
         .replace(/\s*\*\*\s*/g, "")
         .replace(/\s*⭐\s*/g, "")
