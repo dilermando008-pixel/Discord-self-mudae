@@ -68,38 +68,37 @@ export function Layout({ children }: { children: React.ReactNode }) {
           style={{ background: theme.glowColor.replace("0.35", "0.05") }}
         />
 
-        {/* CHARACTER WATERMARK — full-height transparent cutout on the right */}
+        {/* CHARACTER WATERMARK — large, anchored to bottom-right */}
         {isAuthenticated && (
-          <div
-            className="absolute bottom-0 right-0 pointer-events-none select-none"
-            aria-hidden="true"
-            style={{
-              width: "clamp(280px, 38vw, 580px)",
-              height: "92vh",
-            }}
-          >
+          <>
             {/* Glow halo behind character */}
             <div
-              className="absolute inset-x-0 bottom-0 h-full"
+              className="absolute bottom-0 right-0 pointer-events-none select-none"
               style={{
-                background: `radial-gradient(ellipse 60% 70% at 60% 80%, ${theme.glowColor.replace("0.35", "0.18")} 0%, transparent 70%)`,
+                width: "55vw",
+                height: "70vh",
+                background: `radial-gradient(ellipse 70% 60% at 70% 90%, ${theme.glowColor.replace("0.35", "0.22")} 0%, transparent 65%)`,
               }}
             />
-            {/* The character itself — transparent PNG, fades out at top and left edges */}
+            {/* Character image — sized by height so full body shows at correct scale */}
             <img
+              key={theme.image}
               src={`${import.meta.env.BASE_URL}images/${theme.image}`}
               alt=""
-              className="absolute bottom-0 right-0 h-full w-full object-contain object-bottom"
+              className="absolute bottom-0 right-0 pointer-events-none select-none"
               style={{
-                opacity: 0.28,
-                maskImage: "linear-gradient(to right, transparent 0%, black 18%, black 100%), linear-gradient(to bottom, transparent 0%, black 12%, black 100%)",
-                WebkitMaskImage: "linear-gradient(to right, transparent 0%, black 18%, black 100%), linear-gradient(to bottom, transparent 0%, black 12%, black 100%)",
-                maskComposite: "intersect",
-                WebkitMaskComposite: "source-in",
-                filter: `drop-shadow(0 0 32px ${theme.glowColor}) drop-shadow(0 8px 48px ${theme.glowColor.replace("0.35", "0.20")})`,
+                height: "clamp(420px, 82vh, 900px)",
+                width: "auto",
+                maxWidth: "55vw",
+                objectFit: "contain",
+                objectPosition: "bottom right",
+                opacity: 0.42,
+                filter: `drop-shadow(0 0 28px ${theme.glowColor}) drop-shadow(0 0 56px ${theme.glowColor.replace("0.35", "0.18")})`,
+                maskImage: "linear-gradient(150deg, transparent 0%, transparent 8%, black 28%, black 100%)",
+                WebkitMaskImage: "linear-gradient(150deg, transparent 0%, transparent 8%, black 28%, black 100%)",
               }}
             />
-          </div>
+          </>
         )}
       </div>
 
