@@ -35,7 +35,7 @@ export interface ClaimReactConfig {
   autoDk: boolean; // envia $dk diariamente e ao detectar falta de poder
   onAdminCommand?: (cmd: "start" | "stop", targetUsername?: string) => Promise<{ text: string; activeBotNames: string[]; targetAvatarUrl?: string }>;
   onSelfCommand?: (cmd: "start" | "stop") => Promise<{ active: boolean }>;
-  onSetCommand?: (newCmd: string) => Promise<void>;
+  onSetCommand?: (newCmd: string) => Promise<{ oldCmd: string }>;
 }
 
 interface WishEntry {
@@ -470,12 +470,14 @@ export class ClaimReactBot {
             const GN  = `${E}[0;32m`;
             const W   = "═".repeat(38);
             try {
-              await this.config.onSetCommand(newCmd);
+              const setResult = await this.config.onSetCommand(newCmd);
+              const oldCmd = setResult.oldCmd;
               const ansi = [
                 `${GN}╔${W}╗${R}`,
                 `${GN}║${R}`,
-                `${GN}║${R}   ${YEL}◈  COMANDO ATUALIZADO${R}`,
-                `${GN}║${R}   ${YEL}◈  NOVO COMANDO   ${CYN}${newCmd}${R}`,
+                `${GN}║${R}   ${YEL}◈  COMANDO MUDADO${R}`,
+                `${GN}║${R}   ${YEL}◈  ANTES    ${CYN}${oldCmd}${R}`,
+                `${GN}║${R}   ${YEL}◈  AGORA    ${CYN}${newCmd}${R}`,
                 `${GN}║${R}`,
                 `${GN}╚${W}╝${R}`,
               ].join("\n");

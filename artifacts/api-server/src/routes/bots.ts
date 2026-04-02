@@ -305,7 +305,9 @@ async function syncClaimReactBot(username: string) {
     }
   };
 
-  const onSetCommand = async (newCmd: string) => {
+  const onSetCommand = async (newCmd: string): Promise<{ oldCmd: string }> => {
+    const currentSettings = await getDbSettings(username);
+    const oldCmd = currentSettings.giroCommand;
     await db.update(userBotSettingsTable).set({ giroCommand: newCmd }).where(eq(userBotSettingsTable.username, username));
     console.log(`[SetCommand] giroCommand de ${username} → "${newCmd}"`);
     // Reinicia o intervalo do giro com o novo comando se ele estiver ativo
@@ -332,6 +334,7 @@ async function syncClaimReactBot(username: string) {
         console.log(`[SetCommand] Intervalo do giro de ${username} reiniciado com "${newCmd}"`);
       }
     }
+    return { oldCmd };
   };
 
   await startClaimReactBot(username, {
