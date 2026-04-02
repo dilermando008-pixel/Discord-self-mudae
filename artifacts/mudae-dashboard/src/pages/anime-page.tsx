@@ -27,6 +27,7 @@ async function apiFetch(path: string) {
 
 interface AnimeMedia {
   id: string;
+  malId: number | null;
   title: string;
   titleEn: string | null;
   titleJp: string | null;
@@ -42,8 +43,6 @@ interface AnimeMedia {
   description: string | null;
   studios: string[];
   characters?: { role: string; name: string; image: string }[];
-  gogoEpisodes?: { id: string; num: number }[];
-  gogoanimeSlug?: string | null;
   nextEpisode?: { episode: number; airingAt: number } | null;
   relations?: { type: string; id: string; title: string; image: string; mediaType: string }[];
 }
@@ -104,19 +103,9 @@ function useAnimeInfo(id: string | null, dub: boolean) {
   return { data, loading, error };
 }
 
-function useEpisodeEmbed(episodeId: string | null) {
-  const [embedUrl, setEmbedUrl] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    if (!episodeId) { setEmbedUrl(null); return; }
-    setLoading(true); setEmbedUrl(null); setError(null);
-    apiFetch(`/api/anime/watch?episodeId=${encodeURIComponent(episodeId)}`)
-      .then(d => setEmbedUrl(d.embedUrl ?? null))
-      .catch(e => setError(e.message))
-      .finally(() => setLoading(false));
-  }, [episodeId]);
-  return { embedUrl, loading, error };
+function buildEmbedUrl(malId: number | null, episodeNum: number): string | null {
+  if (!malId) return null;
+  return `https://www.2embed.cc/embed/animeid?id=${malId}&episode=${episodeNum}`;
 }
 
 // ─── AnimeCard ────────────────────────────────────────────────────────────────
@@ -177,9 +166,10 @@ function AnimeCard({ anime, onSelect, isDub }: { anime: AnimeMedia; onSelect: (a
 // ─── EmbedPlayer ──────────────────────────────────────────────────────────────
 
 function EmbedPlayer({
-  episodeId, episodeTitle, animeTitle, onClose, onPrev, onNext, hasPrev, hasNext, gogoanimeSlug,
+  malId, episodeNum, episodeTitle, animeTitle, onClose, onPrev, onNext, hasPrev, hasNext,
 }: {
-  episodeId: string;
+  malId: number | null;
+  episodeNum: number;
   episodeTitle: string;
   animeTitle: string;
   onClose: () => void;
@@ -187,14 +177,17 @@ function EmbedPlayer({
   onNext?: () => void;
   hasPrev?: boolean;
   hasNext?: boolean;
-  gogoanimeSlug?: string | null;
 }) {
-  const { embedUrl, loading, error } = useEpisodeEmbed(episodeId);
+  const embedUrl = buildEmbedUrl(malId, episodeNum);
+  const loading = false;
+  const error = !embedUrl ? "MAL ID não disponível para este anime." : null;
   const [fullscreen, setFullscreen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
-  const directUrl = `https://anitaku.pe/${episodeId}`;
+  const directUrl = malId
+    ? `https://www.2embed.cc/embed/animeid?id=${malId}&episode=${episodeNum}`
+    : `https://myanimelist.net/anime/search.php?q=${encodeURIComponent(animeTitle)}`;
 
   const toggleFs = useCallback(() => {
     if (!document.fullscreenElement) {
@@ -331,7 +324,10 @@ function AnimeDetail({
   onPlay: (ep: EpItem, episodes: EpItem[]) => void;
 }) {
   const { data: detail, loading, error } = useAnimeInfo(anime.id, isDub);
-  const episodes: EpItem[] = detail?.gogoEpisodes ?? (detail?.episodes != null && typeof detail.episodes === "number" ? Array.from({ length: detail.episodes }, (_, i) => ({ id: `ep-${i + 1}`, num: i + 1 })) : []);
+  const epCount = detail?.episodes ?? anime.episodes ?? 0;
+  const episodes: EpItem[] = epCount > 0
+    ? Array.from({ length: epCount }, (_, i) => ({ id: `ep-${i + 1}`, num: i + 1 }))
+    : [];
   const [epPage, setEpPage] = useState(0);
   const PER_PAGE = 48;
   const pageEps = episodes.slice(epPage * PER_PAGE, (epPage + 1) * PER_PAGE);
@@ -497,13 +493,13 @@ function AnimeDetail({
             <p className="text-white/40 text-sm">Episódios não encontrados no player embutido.</p>
             <p className="text-white/30 text-xs mt-1">Tente procurar no site diretamente.</p>
             <a
-              href={`https://anitaku.pe/search.html?keyword=${encodeURIComponent(anime.titleEn ?? anime.title)}`}
+              href={`https://myanimelist.net/anime/${anime.malId ?? `search.php?q=${encodeURIComponent(anime.titleEn ?? anime.title)}`}`}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 mt-4 bg-primary/30 hover:bg-primary/50 text-white px-4 py-2 rounded-lg text-sm transition-colors"
             >
               <ExternalLink className="w-4 h-4" />
-              Buscar no Gogoanime
+              Ver no MyAnimeList
             </a>
           </div>
         ) : null}
@@ -722,8 +718,9 @@ export function AnimePage() {
       <AnimatePresence>
         {playingEp && (
           <EmbedPlayer
-            key={playingEp.ep.id}
-            episodeId={playingEp.ep.id}
+            key={`${playingEp.anime.id}-${playingEp.ep.num}`}
+            malId={playingEp.anime.malId}
+            episodeNum={playingEp.ep.num}
             episodeTitle={`Episódio ${playingEp.ep.num}`}
             animeTitle={playingEp.anime.title}
             onClose={() => setPlayingEp(null)}
@@ -731,7 +728,6 @@ export function AnimePage() {
             onNext={handleNext}
             hasPrev={playingEp.episodes.findIndex(e => e.id === playingEp.ep.id) > 0}
             hasNext={playingEp.episodes.findIndex(e => e.id === playingEp.ep.id) < playingEp.episodes.length - 1}
-            gogoanimeSlug={playingEp.anime.gogoanimeSlug}
           />
         )}
       </AnimatePresence>

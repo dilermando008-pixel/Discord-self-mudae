@@ -29,6 +29,7 @@ async function jikanFetch(path: string): Promise<any> {
 function mediaFragment() {
   return `
     id
+    idMal
     title { romaji english native }
     coverImage { large extraLarge }
     bannerImage
