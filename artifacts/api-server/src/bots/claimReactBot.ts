@@ -586,14 +586,13 @@ export class ClaimReactBot {
           }
         }
 
-        // ---- COMANDOS ?r / ?o: extração de nomes de personagens ----
-        // Qualquer usuário pode usar — replicamos o comportamento do JURO BOT
-        if (msg.author.id === this.client.user?.id) {
+        // ---- COMANDOS !r / !o: extração de nomes — qualquer usuário do canal ----
+        if (!msg.author.bot || msg.author.id === this.client.user?.id) {
           const text = msg.content.trim();
+          const userId = msg.author.id;
 
           // !o — envia a lista completa acumulada da sessão ativa
           if (text === "!o") {
-            const userId = this.client.user!.id;
             const session = this.extractSessions.get(userId);
             if (!session) {
               try { await (msg.channel as any).send(`❌ <@${userId}>, você não tem sessão ativa.\n💡 Responda à mensagem do Mudae com \`!r\` primeiro`); } catch {}
@@ -603,24 +602,18 @@ export class ClaimReactBot {
               if (nameList.length === 0) {
                 try { await (msg.channel as any).send(`⚠️ Nenhum personagem encontrado na sessão.`); } catch {}
               } else {
-                const output = nameList.join("$");
-                // Enviar em chunks de 2000 chars
                 const chunks: string[] = [];
                 let cur = "";
                 for (const name of nameList) {
                   const part = cur ? `$${name}` : name;
-                  if (cur.length + part.length > 1900) {
-                    chunks.push(cur);
-                    cur = name;
-                  } else {
-                    cur += part;
-                  }
+                  if (cur.length + part.length > 1900) { chunks.push(cur); cur = name; }
+                  else { cur += part; }
                 }
                 if (cur) chunks.push(cur);
                 for (const chunk of chunks) {
                   try { await (msg.channel as any).send(chunk); } catch {}
                 }
-                console.log(`[Extract] ?o — enviada lista com ${nameList.length} personagens em ${chunks.length} msg(s)`);
+                console.log(`[Extract] !o — ${msg.author.username} — ${nameList.length} personagens em ${chunks.length} msg(s)`);
               }
             }
             return;
@@ -628,24 +621,18 @@ export class ClaimReactBot {
 
           // !r — inicia extração respondendo a uma mensagem do Mudae
           if (text === "!r" && msg.reference?.messageId) {
-            const userId = this.client.user!.id;
             const refMsgId = msg.reference.messageId;
-            // Busca a mensagem referenciada
             let refMsg: any = null;
-            try {
-              refMsg = await (msg.channel as any).messages.fetch(refMsgId);
-            } catch {}
+            try { refMsg = await (msg.channel as any).messages.fetch(refMsgId); } catch {}
 
             if (!refMsg || refMsg.author?.id !== MUDAE_ID) {
               try { await (msg.channel as any).send(`❌ Você deve **responder** à mensagem do Mudae com \`!r\``); } catch {}
               return;
             }
 
-            // Extrai nomes da mensagem referenciada
             const embed = refMsg.embeds?.[0];
             const namesFound = embed ? extractNamesFromEmbed(embed) : [];
 
-            // Cria sessão
             const session: ExtractSession = {
               mudaeMsgId: refMsgId,
               channelId: msg.channel.id,
@@ -661,12 +648,8 @@ export class ClaimReactBot {
               if (now - s.startedAt > 10 * 60 * 1000) this.extractSessions.delete(uid);
             }
 
-            if (namesFound.length === 0) {
-              try { await (msg.channel as any).send(`✅ Extração iniciada para <@${userId}>!\n📄 **Página 1** → 0 personagens\n\n💡 **Próximos passos:**\n1️⃣ Clique nos botões ➡️ para navegar\n2️⃣ Quando terminar, digite \`!o\`\n3️⃣ O bot enviará a lista completa!\n\nℹ️ O bot detecta mudanças de página automaticamente`); } catch {}
-            } else {
-              try { await (msg.channel as any).send(`✅ Extração iniciada para <@${userId}>!\n📄 **Página 1** → ${namesFound.length} personagens\n\n💡 **Próximos passos:**\n1️⃣ Clique nos botões ➡️ para navegar\n2️⃣ Quando terminar, digite \`!o\`\n3️⃣ O bot enviará a lista completa!\n\nℹ️ O bot detecta mudanças de página automaticamente`); } catch {}
-            }
-            console.log(`[Extract] !r — sessão iniciada para ${this.client.user?.username}, msg ${refMsgId}, ${namesFound.length} nomes na pág 1`);
+            try { await (msg.channel as any).send(`✅ Extração iniciada para <@${userId}>!\n📄 **Página 1** → ${namesFound.length} personagens\n\n💡 **Próximos passos:**\n1️⃣ Clique nos botões ➡️ para navegar\n2️⃣ Quando terminar, digite \`!o\`\n3️⃣ O bot enviará a lista completa!\n\nℹ️ O bot detecta mudanças de página automaticamente`); } catch {}
+            console.log(`[Extract] !r — ${msg.author.username} — msg ${refMsgId}, ${namesFound.length} nomes na pág 1`);
             return;
           }
         }
@@ -967,31 +950,31 @@ export class ClaimReactBot {
         }
       })();
 
-      // ---- EXTRAÇÃO DE PÁGINAS: !r / !o ----
-      // Mudae edita o embed ao navegar com ➡️ — acumulamos os nomes por sessão.
+      // ---- EXTRAÇÃO DE PÁGINAS: !r / !o — todos os usuários ----
+      // Mudae edita o embed ao navegar com ➡️ — acumula nomes em todas as sessões ativas.
       await (async () => {
         try {
-          const userId = this.client.user?.id;
-          if (!userId) return;
-          const session = this.extractSessions.get(userId);
-          if (!session) return;
+          if (this.extractSessions.size === 0) return;
 
-          // Usa o newMsg diretamente se não for partial, senão faz fetch
           const updatedMsg: any = newMsg.partial ? await (newMsg as any).fetch().catch(() => null) : newMsg;
           if (!updatedMsg) return;
           if (updatedMsg.author?.id !== MUDAE_ID) return;
-          if (updatedMsg.id !== session.mudaeMsgId) return;
 
           const embed = updatedMsg.embeds?.[0];
           if (!embed) return;
 
-          const newNames = extractNamesFromEmbed(embed);
-          const beforeCount = session.names.size;
-          for (const name of newNames) session.names.add(name);
-          const added = session.names.size - beforeCount;
-          session.pageCount++;
+          // Verifica todas as sessões ativas para ver se alguma rastreia esta mensagem
+          for (const [uid, session] of this.extractSessions) {
+            if (updatedMsg.id !== session.mudaeMsgId) continue;
 
-          console.log(`[Extract] 📄 Página ${session.pageCount} detectada — +${added} nomes (total: ${session.names.size})`);
+            const newNames = extractNamesFromEmbed(embed);
+            const beforeCount = session.names.size;
+            for (const name of newNames) session.names.add(name);
+            const added = session.names.size - beforeCount;
+            session.pageCount++;
+
+            console.log(`[Extract] 📄 Página ${session.pageCount} (user ${uid}) — +${added} nomes (total: ${session.names.size})`);
+          }
         } catch (e: any) {
           console.error("[Extract] Erro em messageUpdate:", e?.message);
         }
