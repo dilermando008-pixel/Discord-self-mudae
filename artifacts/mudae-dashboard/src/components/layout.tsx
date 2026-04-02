@@ -106,8 +106,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 height: "auto",
                 opacity: 0.60,
                 filter: `drop-shadow(0 0 24px ${theme.glowColor}) drop-shadow(0 0 48px ${theme.glowColor.replace("0.35", "0.18")})`,
-                maskImage: "linear-gradient(to bottom, transparent 0%, black 12%, black 82%, transparent 100%)",
-                WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, black 12%, black 82%, transparent 100%)",
+                maskImage: "radial-gradient(ellipse 78% 82% at 82% 48%, black 28%, transparent 95%)",
+                WebkitMaskImage: "radial-gradient(ellipse 78% 82% at 82% 48%, black 28%, transparent 95%)",
               }}
             />
           </>
