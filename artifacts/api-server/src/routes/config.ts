@@ -57,4 +57,29 @@ router.put("/config", async (req, res) => {
   return res.json({ userKey: "", hasToken: existing.length > 0 });
 });
 
+const VALID_THEMES = ["kirito", "asuna", "sinon", "alice", "yuuki", "eugeo"] as const;
+
+router.get("/theme", async (req, res) => {
+  const user = await getSessionUser(req);
+  if (!user) return res.status(401).json({ error: "Não autenticado" });
+  await ensureConfig(user.username);
+  const rows = await db.select().from(userConfigsTable).where(eq(userConfigsTable.username, user.username));
+  return res.json({ theme: rows[0]?.theme ?? "kirito" });
+});
+
+router.patch("/theme", async (req, res) => {
+  const user = await getSessionUser(req);
+  if (!user) return res.status(401).json({ error: "Não autenticado" });
+  const { theme } = req.body as { theme?: string };
+  if (!theme || !VALID_THEMES.includes(theme as any)) {
+    return res.status(400).json({ error: "Tema inválido" });
+  }
+  await ensureConfig(user.username);
+  await db.update(userConfigsTable)
+    .set({ theme })
+    .where(eq(userConfigsTable.username, user.username));
+  console.log(`[Theme] ${user.username}: tema atualizado para ${theme}`);
+  return res.json({ theme });
+});
+
 export default router;

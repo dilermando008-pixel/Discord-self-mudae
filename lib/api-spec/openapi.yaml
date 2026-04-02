@@ -221,6 +221,36 @@ paths:
               schema:
                 $ref: "#/components/schemas/BotSettings"
 
+  /theme:
+    get:
+      operationId: getTheme
+      tags: [bots]
+      summary: Get user theme preference
+      responses:
+        "200":
+          description: User theme
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThemeResponse"
+    patch:
+      operationId: updateTheme
+      tags: [bots]
+      summary: Set user theme preference
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ThemeUpdate"
+      responses:
+        "200":
+          description: Theme updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThemeResponse"
+
   /config:
     get:
       operationId: getConfig
@@ -451,3 +481,19 @@ components:
       properties:
         userKey:
           type: string
+
+    ThemeResponse:
+      type: object
+      properties:
+        theme:
+          type: string
+          enum: [kirito, asuna, sinon, alice, yuuki, eugeo]
+      required: [theme]
+
+    ThemeUpdate:
+      type: object
+      properties:
+        theme:
+          type: string
+          enum: [kirito, asuna, sinon, alice, yuuki, eugeo]
+      required: [theme]

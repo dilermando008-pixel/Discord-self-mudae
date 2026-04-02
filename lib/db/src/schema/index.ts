@@ -16,6 +16,7 @@ export type User = typeof usersTable.$inferSelect;
 export const userConfigsTable = pgTable("user_configs", {
   username: text("username").primaryKey().references(() => usersTable.username, { onDelete: "cascade" }),
   userKey: text("user_key").notNull().default(""),
+  theme: text("theme").notNull().default("kirito"),
 });
 
 export type UserConfig = typeof userConfigsTable.$inferSelect;

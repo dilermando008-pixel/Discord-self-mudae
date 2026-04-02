@@ -32,6 +32,18 @@ export const LogoutResponse = zod.object({
 });
 
 /**
+ * @summary Change own password
+ */
+export const ChangePasswordBody = zod.object({
+  currentPassword: zod.string().optional(),
+  newPassword: zod.string(),
+});
+
+export const ChangePasswordResponse = zod.object({
+  message: zod.string(),
+});
+
+/**
  * @summary List all accounts
  */
 export const ListUsersResponse = zod.object({
@@ -49,7 +61,7 @@ export const ListUsersResponse = zod.object({
  */
 export const CreateUserBody = zod.object({
   username: zod.string(),
-  password: zod.string(),
+  password: zod.string().optional(),
   isAdmin: zod.boolean().optional(),
 });
 
@@ -172,6 +184,24 @@ export const UpdateBotSettingsResponse = zod.object({
       autoReact: zod.string(),
     })
     .describe("Channel IDs per bot (comma-separated)"),
+});
+
+/**
+ * @summary Get user theme preference
+ */
+export const GetThemeResponse = zod.object({
+  theme: zod.enum(["kirito", "asuna", "sinon", "alice", "yuuki", "eugeo"]),
+});
+
+/**
+ * @summary Set user theme preference
+ */
+export const UpdateThemeBody = zod.object({
+  theme: zod.enum(["kirito", "asuna", "sinon", "alice", "yuuki", "eugeo"]),
+});
+
+export const UpdateThemeResponse = zod.object({
+  theme: zod.enum(["kirito", "asuna", "sinon", "alice", "yuuki", "eugeo"]),
 });
 
 export const GetConfigResponse = zod.object({

@@ -2,11 +2,13 @@ import React from "react";
 import { Link } from "wouter";
 import { Sword, LogOut, Activity } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import { useTheme } from "@/lib/theme-context";
 import { useLogout, useGetBotStatus } from "@workspace/api-client-react";
 import { Button } from "./ui/button";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, logout } = useAuth();
+  const { theme } = useTheme();
   const { mutate: doLogout } = useLogout();
 
   const { data: statusData } = useGetBotStatus({
@@ -32,26 +34,48 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
       {/* Background layers */}
       <div className="fixed inset-0 z-0 pointer-events-none">
-        {/* Background image with SAO blue tint */}
+        {/* Background image with theme tint */}
         <div
           className="absolute inset-0 opacity-25 bg-cover bg-center"
           style={{ backgroundImage: `url(${import.meta.env.BASE_URL}images/cyber-bg.png)` }}
         />
-        {/* Blue overlay tint to shift the image toward SAO palette */}
+        {/* Theme color overlay tint */}
         <div className="absolute inset-0 bg-primary/10 mix-blend-color" />
-        {/* Subtle SAO grid */}
+        {/* Subtle grid */}
         <div className="absolute inset-0 opacity-[0.025]"
           style={{
-            backgroundImage: `linear-gradient(hsl(207 100% 55%) 1px, transparent 1px), linear-gradient(90deg, hsl(207 100% 55%) 1px, transparent 1px)`,
+            backgroundImage: `linear-gradient(hsl(var(--primary)) 1px, transparent 1px), linear-gradient(90deg, hsl(var(--primary)) 1px, transparent 1px)`,
             backgroundSize: "60px 60px",
           }}
         />
-        {/* Blue top glow — Aincrad sky */}
-        <div className="absolute top-[-15%] left-1/2 -translate-x-1/2 w-[70%] h-[45%] rounded-full bg-primary/10 blur-[140px]" />
-        {/* Orange bottom glow — Aincrad lower floors */}
-        <div className="absolute bottom-[-20%] right-[-10%] w-[45%] h-[45%] rounded-full bg-accent/8 blur-[120px]" />
-        {/* Side blue accent */}
-        <div className="absolute top-[40%] left-[-12%] w-[35%] h-[35%] rounded-full bg-primary/6 blur-[100px]" />
+        {/* Top glow */}
+        <div
+          className="absolute top-[-15%] left-1/2 -translate-x-1/2 w-[70%] h-[45%] rounded-full blur-[140px]"
+          style={{ background: `${theme.glowColor.replace("0.35", "0.10")}` }}
+        />
+        {/* Bottom glow */}
+        <div
+          className="absolute bottom-[-20%] right-[-10%] w-[45%] h-[45%] rounded-full blur-[120px]"
+          style={{ background: `${theme.accentGlow.replace("0.3", "0.08")}` }}
+        />
+        {/* Side glow */}
+        <div
+          className="absolute top-[40%] left-[-12%] w-[35%] h-[35%] rounded-full blur-[100px]"
+          style={{ background: `${theme.glowColor.replace("0.35", "0.06")}` }}
+        />
+        {/* Character decorative image — right side */}
+        {isAuthenticated && (
+          <div
+            className="absolute bottom-0 right-0 w-[300px] h-[450px] pointer-events-none select-none"
+            style={{ opacity: 0.08 }}
+          >
+            <img
+              src={`${import.meta.env.BASE_URL}images/${theme.image}`}
+              alt={theme.name}
+              className="w-full h-full object-contain object-bottom"
+            />
+          </div>
+        )}
       </div>
 
       {/* Floating particles */}
@@ -59,12 +83,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {[...Array(8)].map((_, i) => (
           <div
             key={i}
-            className="absolute w-1 h-1 rounded-full bg-primary/40 sao-particle"
+            className="absolute w-1 h-1 rounded-full sao-particle"
             style={{
               left: `${10 + i * 11}%`,
               top: `${15 + (i % 3) * 25}%`,
               animationDelay: `${i * 0.6}s`,
               animationDuration: `${3 + (i % 3)}s`,
+              background: theme.particleColor,
             }}
           />
         ))}
@@ -83,7 +108,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 Sword Art Online
               </span>
               <span className="text-[0.6rem] font-display text-muted-foreground uppercase tracking-[0.3em] leading-none">
-                Control System
+                {theme.title} · Control System
               </span>
             </div>
           </Link>
@@ -119,7 +144,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           )}
         </div>
 
-        {/* Bottom accent line — SAO blue bar */}
+        {/* Bottom accent line — themed */}
         <div className="absolute bottom-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-primary/50 to-transparent" />
       </header>
 

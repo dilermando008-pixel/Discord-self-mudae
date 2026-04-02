@@ -47,8 +47,8 @@ export interface CreateUserRequest {
 }
 
 export interface ChangePasswordRequest {
-  newPassword: string;
   currentPassword?: string;
+  newPassword: string;
 }
 
 export interface BotStatus {
@@ -119,4 +119,36 @@ export interface BotConfig {
 
 export interface BotConfigUpdate {
   userKey?: string;
+}
+
+export type ThemeResponseTheme =
+  (typeof ThemeResponseTheme)[keyof typeof ThemeResponseTheme];
+
+export const ThemeResponseTheme = {
+  kirito: "kirito",
+  asuna: "asuna",
+  sinon: "sinon",
+  alice: "alice",
+  yuuki: "yuuki",
+  eugeo: "eugeo",
+} as const;
+
+export interface ThemeResponse {
+  theme: ThemeResponseTheme;
+}
+
+export type ThemeUpdateTheme =
+  (typeof ThemeUpdateTheme)[keyof typeof ThemeUpdateTheme];
+
+export const ThemeUpdateTheme = {
+  kirito: "kirito",
+  asuna: "asuna",
+  sinon: "sinon",
+  alice: "alice",
+  yuuki: "yuuki",
+  eugeo: "eugeo",
+} as const;
+
+export interface ThemeUpdate {
+  theme: ThemeUpdateTheme;
 }

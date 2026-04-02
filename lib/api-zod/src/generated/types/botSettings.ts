@@ -24,7 +24,5 @@ export interface BotSettings {
   wishlist: string;
   /** Auto send $dk when kakera auto is on */
   autoDk: boolean;
-  /** Comma-separated kakera types to collect (e.g. kakera,kakeraY,kakeraO) */
-  kakeraTypes: string;
   channels: BotChannels;
 }

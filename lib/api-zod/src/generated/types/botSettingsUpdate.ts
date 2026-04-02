@@ -16,6 +16,5 @@ export interface BotSettingsUpdate {
   klDelayReenvio?: number;
   wishlist?: string;
   autoDk?: boolean;
-  kakeraTypes?: string;
   channels?: BotChannels;
 }

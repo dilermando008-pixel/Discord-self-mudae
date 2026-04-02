@@ -23,12 +23,15 @@ import type {
   BotSettingsUpdate,
   BotStatusResponse,
   BotToggleResponse,
+  ChangePasswordRequest,
   CreateUserRequest,
   ErrorResponse,
   HealthStatus,
   LoginRequest,
   LoginResponse,
   MessageResponse,
+  ThemeResponse,
+  ThemeUpdate,
   UserInfo,
   UserListResponse,
 } from "./api.schemas";
@@ -270,6 +273,92 @@ export const useLogout = <
   TContext
 > => {
   return useMutation(getLogoutMutationOptions(options));
+};
+
+/**
+ * @summary Change own password
+ */
+export const getChangePasswordUrl = () => {
+  return `/api/auth/password`;
+};
+
+export const changePassword = async (
+  changePasswordRequest: ChangePasswordRequest,
+  options?: RequestInit,
+): Promise<MessageResponse> => {
+  return customFetch<MessageResponse>(getChangePasswordUrl(), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(changePasswordRequest),
+  });
+};
+
+export const getChangePasswordMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof changePassword>>,
+    TError,
+    { data: BodyType<ChangePasswordRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof changePassword>>,
+  TError,
+  { data: BodyType<ChangePasswordRequest> },
+  TContext
+> => {
+  const mutationKey = ["changePassword"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof changePassword>>,
+    { data: BodyType<ChangePasswordRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return changePassword(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ChangePasswordMutationResult = NonNullable<
+  Awaited<ReturnType<typeof changePassword>>
+>;
+export type ChangePasswordMutationBody = BodyType<ChangePasswordRequest>;
+export type ChangePasswordMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Change own password
+ */
+export const useChangePassword = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof changePassword>>,
+    TError,
+    { data: BodyType<ChangePasswordRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof changePassword>>,
+  TError,
+  { data: BodyType<ChangePasswordRequest> },
+  TContext
+> => {
+  return useMutation(getChangePasswordMutationOptions(options));
 };
 
 /**
@@ -825,6 +914,159 @@ export const useUpdateBotSettings = <
   return useMutation(getUpdateBotSettingsMutationOptions(options));
 };
 
+/**
+ * @summary Get user theme preference
+ */
+export const getGetThemeUrl = () => {
+  return `/api/theme`;
+};
+
+export const getTheme = async (
+  options?: RequestInit,
+): Promise<ThemeResponse> => {
+  return customFetch<ThemeResponse>(getGetThemeUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetThemeQueryKey = () => {
+  return [`/api/theme`] as const;
+};
+
+export const getGetThemeQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTheme>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getTheme>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetThemeQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getTheme>>> = ({
+    signal,
+  }) => getTheme({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getTheme>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetThemeQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getTheme>>
+>;
+export type GetThemeQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get user theme preference
+ */
+
+export function useGetTheme<
+  TData = Awaited<ReturnType<typeof getTheme>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<Awaited<ReturnType<typeof getTheme>>, TError, TData>;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetThemeQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Set user theme preference
+ */
+export const getUpdateThemeUrl = () => {
+  return `/api/theme`;
+};
+
+export const updateTheme = async (
+  themeUpdate: ThemeUpdate,
+  options?: RequestInit,
+): Promise<ThemeResponse> => {
+  return customFetch<ThemeResponse>(getUpdateThemeUrl(), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(themeUpdate),
+  });
+};
+
+export const getUpdateThemeMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateTheme>>,
+    TError,
+    { data: BodyType<ThemeUpdate> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateTheme>>,
+  TError,
+  { data: BodyType<ThemeUpdate> },
+  TContext
+> => {
+  const mutationKey = ["updateTheme"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateTheme>>,
+    { data: BodyType<ThemeUpdate> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return updateTheme(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateThemeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateTheme>>
+>;
+export type UpdateThemeMutationBody = BodyType<ThemeUpdate>;
+export type UpdateThemeMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Set user theme preference
+ */
+export const useUpdateTheme = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateTheme>>,
+    TError,
+    { data: BodyType<ThemeUpdate> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateTheme>>,
+  TError,
+  { data: BodyType<ThemeUpdate> },
+  TContext
+> => {
+  return useMutation(getUpdateThemeMutationOptions(options));
+};
+
 export const getGetConfigUrl = () => {
   return `/api/config`;
 };
@@ -961,86 +1203,4 @@ export const useUpdateConfig = <
   TContext
 > => {
   return useMutation(getUpdateConfigMutationOptions(options));
-};
-
-/**
- * @summary Change own password
- */
-export const getChangePasswordUrl = () => {
-  return `/api/auth/password`;
-};
-
-export const changePassword = async (
-  changePasswordRequest: ChangePasswordRequest,
-  options?: RequestInit,
-): Promise<MessageResponse> => {
-  return customFetch<MessageResponse>(getChangePasswordUrl(), {
-    ...options,
-    method: "PUT",
-    headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(changePasswordRequest),
-  });
-};
-
-export const getChangePasswordMutationOptions = <
-  TError = ErrorType<unknown>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof changePassword>>,
-    TError,
-    { data: BodyType<ChangePasswordRequest> },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationOptions<
-  Awaited<ReturnType<typeof changePassword>>,
-  TError,
-  { data: BodyType<ChangePasswordRequest> },
-  TContext
-> => {
-  const mutationKey = ["changePassword"];
-  const { mutation: mutationOptions, request: requestOptions } = options
-    ? options.mutation &&
-      "mutationKey" in options.mutation &&
-      options.mutation.mutationKey
-      ? options
-      : { ...options, mutation: { ...options.mutation, mutationKey } }
-    : { mutation: { mutationKey }, request: undefined };
-
-  const mutationFn: MutationFunction<
-    Awaited<ReturnType<typeof changePassword>>,
-    { data: BodyType<ChangePasswordRequest> }
-  > = (props) => {
-    const { data } = props ?? {};
-    return changePassword(data, requestOptions);
-  };
-
-  return { mutationFn, ...mutationOptions };
-};
-
-export type ChangePasswordMutationResult = NonNullable<
-  Awaited<ReturnType<typeof changePassword>>
->;
-
-export type ChangePasswordMutationError = ErrorType<unknown>;
-
-export const useChangePassword = <
-  TError = ErrorType<unknown>,
-  TContext = unknown,
->(options?: {
-  mutation?: UseMutationOptions<
-    Awaited<ReturnType<typeof changePassword>>,
-    TError,
-    { data: BodyType<ChangePasswordRequest> },
-    TContext
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseMutationResult<
-  Awaited<ReturnType<typeof changePassword>>,
-  TError,
-  { data: BodyType<ChangePasswordRequest> },
-  TContext
-> => {
-  return useMutation(getChangePasswordMutationOptions(options));
 };

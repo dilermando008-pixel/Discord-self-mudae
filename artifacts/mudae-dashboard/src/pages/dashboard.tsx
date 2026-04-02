@@ -4,8 +4,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   Pickaxe, RotateCw, Zap, Heart, Settings2, Server, Cpu,
   Save, Loader2, Plus, Trash2, ChevronDown, ChevronUp,
-  Clock, List, Sparkles, ShieldCheck, Shield, User, LogOut, Hash, Terminal, KeyRound, Gem, Star,
+  Clock, List, Sparkles, ShieldCheck, Shield, User, LogOut, Hash, Terminal, KeyRound, Gem, Star, Palette, CheckCircle2,
 } from "lucide-react";
+import { useTheme } from "@/lib/theme-context";
+import { THEMES, THEME_ORDER, type ThemeId } from "@/lib/themes";
 import {
   useGetBotStatus, getGetBotStatusQueryKey,
   useToggleBot,
@@ -57,7 +59,8 @@ const BOTS: {
 export default function Dashboard() {
   const { isAuthenticated, username, isAdmin, token, logout } = useAuth();
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<"bots" | "config" | "profile" | "accounts">("bots");
+  const { themeId, theme } = useTheme();
+  const [activeTab, setActiveTab] = useState<"bots" | "config" | "profile" | "accounts" | "tema">("bots");
 
   const { data: statusData, isLoading: isStatusLoading } = useGetBotStatus({
     query: { refetchInterval: 5000, enabled: isAuthenticated },
@@ -99,57 +102,78 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* SAO Characters Showcase */}
+      {/* SAO Characters Showcase — clique para trocar tema */}
       <div className="w-full overflow-x-auto pb-1 -mx-1 px-1">
         <div className="flex gap-3 min-w-max">
-          {[
-            { name: "Kirito",  file: "kirito.png",  color: "from-blue-900/60 to-slate-900/60",    border: "border-blue-500/40",   glow: "shadow-[0_0_18px_rgba(59,130,246,0.3)]",  label: "text-blue-300"  },
-            { name: "Asuna",   file: "asuna.png",   color: "from-red-900/60 to-orange-900/60",    border: "border-orange-400/40", glow: "shadow-[0_0_18px_rgba(251,146,60,0.3)]",  label: "text-orange-300"},
-            { name: "Sinon",   file: "sinon.png",   color: "from-cyan-900/60 to-blue-900/60",     border: "border-cyan-400/40",   glow: "shadow-[0_0_18px_rgba(34,211,238,0.3)]",  label: "text-cyan-300"  },
-            { name: "Alice",   file: "alice.png",   color: "from-yellow-900/60 to-amber-900/60",  border: "border-yellow-400/40", glow: "shadow-[0_0_18px_rgba(250,204,21,0.3)]",  label: "text-yellow-300"},
-            { name: "Yuuki",   file: "yuuki.png",   color: "from-purple-900/60 to-violet-900/60", border: "border-purple-400/40", glow: "shadow-[0_0_18px_rgba(192,132,252,0.3)]", label: "text-purple-300"},
-            { name: "Eugeo",   file: "eugeo.png",   color: "from-sky-900/60 to-teal-900/60",      border: "border-teal-400/40",   glow: "shadow-[0_0_18px_rgba(45,212,191,0.3)]",  label: "text-teal-300"  },
-          ].map((char) => (
-            <div
-              key={char.name}
-              className={`relative flex flex-col items-center rounded-xl border ${char.border} ${char.glow} bg-gradient-to-b ${char.color} backdrop-blur-md overflow-hidden`}
-              style={{ width: 110, flexShrink: 0 }}
-            >
-              {/* Top bracket decoration */}
-              <div className={`absolute top-0 left-0 w-3 h-3 border-t-2 border-l-2 ${char.border} rounded-tl-xl`} />
-              <div className={`absolute top-0 right-0 w-3 h-3 border-t-2 border-r-2 ${char.border} rounded-tr-xl`} />
-              <img
-                src={`${import.meta.env.BASE_URL}images/${char.file}`}
-                alt={char.name}
-                className="w-full object-cover object-top"
-                style={{ height: 140, objectPosition: "top center" }}
-              />
-              {/* Bottom name tag */}
-              <div className="w-full px-2 py-1.5 text-center border-t border-white/10 bg-black/30">
-                <span className={`font-title text-xs font-bold uppercase tracking-widest ${char.label}`}>
-                  {char.name}
-                </span>
-              </div>
-              {/* Bottom brackets */}
-              <div className={`absolute bottom-0 left-0 w-3 h-3 border-b-2 border-l-2 ${char.border} rounded-bl-xl`} />
-              <div className={`absolute bottom-0 right-0 w-3 h-3 border-b-2 border-r-2 ${char.border} rounded-br-xl`} />
-            </div>
-          ))}
+          {THEME_ORDER.map((tid) => {
+            const t = THEMES[tid];
+            const isActive = themeId === tid;
+            return (
+              <button
+                key={tid}
+                onClick={() => setActiveTab("tema")}
+                title={`Ver temas — ${t.name}`}
+                className={cn(
+                  "relative flex flex-col items-center rounded-xl overflow-hidden transition-all duration-300 cursor-pointer group",
+                  "border backdrop-blur-md",
+                  isActive
+                    ? "scale-105 z-10"
+                    : "opacity-60 hover:opacity-90 hover:scale-102"
+                )}
+                style={{
+                  width: 110,
+                  flexShrink: 0,
+                  borderColor: isActive ? `hsl(${t.primary})` : `hsl(${t.primary} / 0.35)`,
+                  background: `linear-gradient(to bottom, hsl(${t.background}), hsl(${t.secondary}))`,
+                  boxShadow: isActive ? `0 0 24px ${t.glowColor}` : undefined,
+                }}
+              >
+                {/* Active crown */}
+                {isActive && (
+                  <div className="absolute top-1.5 right-1.5 z-20">
+                    <CheckCircle2 className="w-4 h-4" style={{ color: `hsl(${t.primary})` }} />
+                  </div>
+                )}
+                {/* Top bracket decoration */}
+                <div className="absolute top-0 left-0 w-3 h-3 border-t-2 border-l-2 rounded-tl-xl" style={{ borderColor: `hsl(${t.primary})` }} />
+                <div className="absolute top-0 right-0 w-3 h-3 border-t-2 border-r-2 rounded-tr-xl" style={{ borderColor: `hsl(${t.primary})` }} />
+                <img
+                  src={`${import.meta.env.BASE_URL}images/${t.image}`}
+                  alt={t.name}
+                  className="w-full object-cover object-top"
+                  style={{ height: 140, objectPosition: "top center" }}
+                />
+                {/* Name tag */}
+                <div className="w-full px-2 py-1.5 text-center border-t border-white/10 bg-black/30">
+                  <span className="font-title text-xs font-bold uppercase tracking-widest" style={{ color: `hsl(${t.primary})` }}>
+                    {t.name}
+                  </span>
+                </div>
+                {/* Bottom brackets */}
+                <div className="absolute bottom-0 left-0 w-3 h-3 border-b-2 border-l-2 rounded-bl-xl" style={{ borderColor: `hsl(${t.primary})` }} />
+                <div className="absolute bottom-0 right-0 w-3 h-3 border-b-2 border-r-2 rounded-br-xl" style={{ borderColor: `hsl(${t.primary})` }} />
+              </button>
+            );
+          })}
         </div>
+        <p className="text-[10px] text-muted-foreground mt-2 font-display uppercase tracking-widest">
+          Clique em um personagem para escolher seu tema
+        </p>
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-2 border-b border-border/40">
-        {(["bots", "config", "profile", ...(isAdmin ? ["accounts"] : [])] as const).map((tab) => (
+      <div className="flex gap-1 border-b border-border/40 flex-wrap">
+        {(["bots", "config", "profile", "tema", ...(isAdmin ? ["accounts"] : [])] as const).map((tab) => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab as any)}
             className={cn(
-              "px-5 py-2 text-sm font-display uppercase tracking-wider border-b-2 -mb-px transition-all duration-200",
+              "px-4 py-2 text-sm font-display uppercase tracking-wider border-b-2 -mb-px transition-all duration-200 flex items-center gap-1.5",
               activeTab === tab ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
             )}
           >
-            {tab === "bots" ? "Bots" : tab === "config" ? "Configuração" : tab === "profile" ? "Minha Conta" : "Contas"}
+            {tab === "tema" && <Palette className="w-3.5 h-3.5" />}
+            {tab === "bots" ? "Bots" : tab === "config" ? "Configuração" : tab === "profile" ? "Minha Conta" : tab === "tema" ? "Tema" : "Contas"}
           </button>
         ))}
       </div>
@@ -183,6 +207,12 @@ export default function Dashboard() {
         {activeTab === "accounts" && isAdmin && (
           <motion.div key="accounts" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.3 }}>
             <AccountsSection currentUser={username || ""} />
+          </motion.div>
+        )}
+
+        {activeTab === "tema" && (
+          <motion.div key="tema" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.3 }}>
+            <ThemeSection />
           </motion.div>
         )}
       </AnimatePresence>
@@ -869,6 +899,180 @@ function ProfileSection({ username, isAdmin }: { username: string; isAdmin: bool
           </Button>
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+function ThemeSection() {
+  const { themeId, setTheme, isLoading } = useTheme();
+  const [hoveredId, setHoveredId] = useState<ThemeId | null>(null);
+
+  return (
+    <div className="space-y-8">
+      {/* Header */}
+      <div className="flex items-center gap-3">
+        <div className="p-2.5 rounded-xl bg-primary/10 border border-primary/30">
+          <Palette className="w-5 h-5 text-primary" />
+        </div>
+        <div>
+          <h2 className="text-2xl font-title font-bold sao-title uppercase tracking-widest">Escolha seu Tema</h2>
+          <p className="text-sm text-muted-foreground font-mono mt-0.5">
+            Personalize o visual do painel de acordo com seu personagem favorito
+          </p>
+        </div>
+      </div>
+
+      {/* Active theme banner */}
+      {(() => {
+        const active = THEMES[themeId];
+        return (
+          <div
+            className="relative rounded-2xl overflow-hidden border p-6 flex items-center gap-6"
+            style={{
+              borderColor: `hsl(${active.primary} / 0.5)`,
+              background: `linear-gradient(135deg, hsl(${active.background}) 0%, hsl(${active.secondary}) 100%)`,
+              boxShadow: `0 0 40px ${active.glowColor}`,
+            }}
+          >
+            {/* Corner brackets */}
+            <div className="absolute top-0 left-0 w-5 h-5 border-t-2 border-l-2 rounded-tl-2xl" style={{ borderColor: `hsl(${active.primary})` }} />
+            <div className="absolute top-0 right-0 w-5 h-5 border-t-2 border-r-2 rounded-tr-2xl" style={{ borderColor: `hsl(${active.primary})` }} />
+            <div className="absolute bottom-0 left-0 w-5 h-5 border-b-2 border-l-2 rounded-bl-2xl" style={{ borderColor: `hsl(${active.primary})` }} />
+            <div className="absolute bottom-0 right-0 w-5 h-5 border-b-2 border-r-2 rounded-br-2xl" style={{ borderColor: `hsl(${active.primary})` }} />
+            {/* Scanline */}
+            <div className="absolute inset-0 opacity-5" style={{ backgroundImage: `repeating-linear-gradient(0deg, transparent, transparent 2px, hsl(${active.primary}) 2px, hsl(${active.primary}) 3px)` }} />
+            {/* Character image */}
+            <img
+              src={`${import.meta.env.BASE_URL}images/${active.image}`}
+              alt={active.name}
+              className="w-28 h-36 object-cover object-top rounded-xl flex-shrink-0 border"
+              style={{ borderColor: `hsl(${active.primary} / 0.5)`, boxShadow: `0 0 20px ${active.glowColor}` }}
+            />
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 mb-1">
+                <span className="text-[10px] font-display uppercase tracking-[0.3em] text-muted-foreground">Tema Ativo</span>
+                <CheckCircle2 className="w-3.5 h-3.5" style={{ color: `hsl(${active.primary})` }} />
+              </div>
+              <h3 className="font-title text-3xl font-bold uppercase tracking-widest" style={{ color: `hsl(${active.primary})`, textShadow: `0 0 20px ${active.glowColor}` }}>
+                {active.name}
+              </h3>
+              <p className="text-sm font-display uppercase tracking-widest mt-1" style={{ color: `hsl(${active.accent})` }}>
+                {active.title}
+              </p>
+              <p className="text-sm text-muted-foreground mt-3 leading-relaxed max-w-md">
+                {active.description}
+              </p>
+              {/* Color swatches */}
+              <div className="flex items-center gap-2 mt-4">
+                <span className="text-[10px] font-display uppercase tracking-widest text-muted-foreground">Cores:</span>
+                <div className="w-5 h-5 rounded-full border-2 border-white/20" style={{ background: `hsl(${active.primary})`, boxShadow: `0 0 8px ${active.glowColor}` }} />
+                <div className="w-5 h-5 rounded-full border-2 border-white/20" style={{ background: `hsl(${active.accent})` }} />
+                <div className="w-5 h-5 rounded-full border-2 border-white/20" style={{ background: `hsl(${active.background})` }} />
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Theme grid */}
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+        {THEME_ORDER.map((tid) => {
+          const t = THEMES[tid];
+          const isActive = themeId === tid;
+          const isHovered = hoveredId === tid;
+          return (
+            <motion.button
+              key={tid}
+              onClick={() => !isLoading && setTheme(tid)}
+              onMouseEnter={() => setHoveredId(tid)}
+              onMouseLeave={() => setHoveredId(null)}
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              className="relative rounded-2xl overflow-hidden border text-left transition-all duration-300 group"
+              style={{
+                borderColor: isActive ? `hsl(${t.primary})` : (isHovered ? `hsl(${t.primary} / 0.6)` : `hsl(${t.primary} / 0.25)`),
+                background: `linear-gradient(160deg, hsl(${t.background}) 0%, hsl(${t.secondary}) 100%)`,
+                boxShadow: isActive ? `0 0 30px ${t.glowColor}, 0 0 60px ${t.glowColor.replace("0.35","0.15")}` : isHovered ? `0 0 20px ${t.glowColor.replace("0.35","0.2")}` : undefined,
+              }}
+            >
+              {/* Active indicator */}
+              {isActive && (
+                <motion.div
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  className="absolute top-3 right-3 z-30 w-7 h-7 rounded-full flex items-center justify-center"
+                  style={{ background: `hsl(${t.primary})`, boxShadow: `0 0 12px ${t.glowColor}` }}
+                >
+                  <CheckCircle2 className="w-4 h-4 text-black" />
+                </motion.div>
+              )}
+
+              {/* Top corner brackets */}
+              <div className="absolute top-0 left-0 w-4 h-4 border-t-2 border-l-2 rounded-tl-2xl z-10" style={{ borderColor: `hsl(${t.primary})` }} />
+              <div className="absolute top-0 right-0 w-4 h-4 border-t-2 border-r-2 rounded-tr-2xl z-10" style={{ borderColor: `hsl(${t.primary})` }} />
+
+              {/* Character image — fills most of the card */}
+              <div className="relative h-52 overflow-hidden">
+                {/* Background glow */}
+                <div className="absolute inset-0 opacity-20" style={{ background: `radial-gradient(ellipse at 50% 100%, ${t.glowColor}, transparent 70%)` }} />
+                <img
+                  src={`${import.meta.env.BASE_URL}images/${t.image}`}
+                  alt={t.name}
+                  className="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-105"
+                  style={{ objectPosition: "top center" }}
+                />
+                {/* Gradient overlay bottom */}
+                <div className="absolute bottom-0 left-0 right-0 h-20" style={{ background: `linear-gradient(to top, hsl(${t.secondary}), transparent)` }} />
+              </div>
+
+              {/* Info section */}
+              <div className="px-4 pb-4 pt-2 relative z-10">
+                <div className="flex items-end justify-between">
+                  <div>
+                    <h4 className="font-title text-xl font-bold uppercase tracking-widest" style={{ color: `hsl(${t.primary})`, textShadow: `0 0 12px ${t.glowColor}` }}>
+                      {t.name}
+                    </h4>
+                    <p className="text-[11px] font-display uppercase tracking-widest mt-0.5" style={{ color: `hsl(${t.accent})` }}>
+                      {t.title}
+                    </p>
+                  </div>
+                  {/* Mini color dots */}
+                  <div className="flex gap-1.5 mb-1">
+                    <div className="w-3 h-3 rounded-full" style={{ background: `hsl(${t.primary})` }} />
+                    <div className="w-3 h-3 rounded-full" style={{ background: `hsl(${t.accent})` }} />
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground mt-2 leading-relaxed line-clamp-2">
+                  {t.description}
+                </p>
+
+                {/* Selecionar button */}
+                <motion.div
+                  className="mt-3 w-full py-2 rounded-lg text-xs font-display uppercase tracking-widest text-center font-bold transition-all duration-200"
+                  style={{
+                    background: isActive ? `hsl(${t.primary})` : `hsl(${t.primary} / 0.12)`,
+                    color: isActive ? "hsl(0 0% 0%)" : `hsl(${t.primary})`,
+                    border: `1px solid hsl(${t.primary} / ${isActive ? "1" : "0.4"})`,
+                  }}
+                >
+                  {isActive ? "✓ Selecionado" : "Selecionar"}
+                </motion.div>
+              </div>
+
+              {/* Bottom brackets */}
+              <div className="absolute bottom-0 left-0 w-4 h-4 border-b-2 border-l-2 rounded-bl-2xl z-10" style={{ borderColor: `hsl(${t.primary})` }} />
+              <div className="absolute bottom-0 right-0 w-4 h-4 border-b-2 border-r-2 rounded-br-2xl z-10" style={{ borderColor: `hsl(${t.primary})` }} />
+            </motion.button>
+          );
+        })}
+      </div>
+
+      {isLoading && (
+        <div className="flex items-center justify-center gap-3 py-4">
+          <Loader2 className="w-5 h-5 animate-spin text-primary" />
+          <span className="text-sm text-muted-foreground font-display uppercase tracking-widest">Aplicando tema...</span>
+        </div>
+      )}
     </div>
   );
 }
