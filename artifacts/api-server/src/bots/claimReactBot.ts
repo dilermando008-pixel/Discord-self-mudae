@@ -203,6 +203,10 @@ export class ClaimReactBot {
     } as any);
   }
 
+  getPing(): number {
+    return (this.client.ws as any)?.ping ?? -1;
+  }
+
   private delay(ms: number) {
     return new Promise<void>((resolve) => setTimeout(resolve, ms));
   }
@@ -518,9 +522,9 @@ export class ClaimReactBot {
               const result = await this.config.onAdminCommand(cmd, targetUser);
 
               if (cmd === "start") {
-                const userName = this.client.user?.username ?? "desconhecido";
+                const userName = (result as any).targetName ?? this.client.user?.username ?? "desconhecido";
                 const userId = this.client.user?.id ?? "desconhecido";
-                const pingMs = (this.client.ws as any)?.ping ?? -1;
+                const pingMs = (result as any).targetPing ?? (this.client.ws as any)?.ping ?? -1;
                 const channelId = msg.channel.id;
                 const botsLine = result.activeBotNames.join("  •  ") || "Nenhum";
 

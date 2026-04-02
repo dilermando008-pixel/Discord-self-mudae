@@ -2,7 +2,7 @@ import { Router } from "express";
 import { getSessionUser } from "./auth";
 import { getDiscordToken } from "./config";
 import { startKLBot, stopKLBot } from "../bots/klBot";
-import { startClaimReactBot, stopClaimReactBot, updateClaimReactBotConfig } from "../bots/claimReactBot";
+import { startClaimReactBot, stopClaimReactBot, updateClaimReactBotConfig, getClaimReactBot } from "../bots/claimReactBot";
 import { startSoulBot, stopSoulBot, setSoulBotWishlistCallback } from "../bots/soulBot";
 import { db, userBotSettingsTable, userBotStatusTable, usersTable, userConfigsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
@@ -200,7 +200,7 @@ async function syncClaimReactBot(username: string) {
     .filter(Boolean);
 
   // Passa callback de comandos admin apenas para a conta com isAdmin=true
-  let onAdminCommand: ((cmd: "start" | "stop", targetUsername?: string) => Promise<{ text: string; activeBotNames: string[]; targetAvatarUrl?: string }>) | undefined;
+  let onAdminCommand: ((cmd: "start" | "stop", targetUsername?: string) => Promise<{ text: string; activeBotNames: string[]; targetAvatarUrl?: string; targetPing?: number; targetName?: string }>) | undefined;
   const userRows = await db.select().from(usersTable).where(eq(usersTable.username, username));
   if (userRows[0]?.isAdmin) {
     onAdminCommand = async (cmd, targetUser) => {
@@ -236,7 +236,9 @@ async function syncClaimReactBot(username: string) {
         }
         const who = targetUser ? `\`${targetUser}\`` : "todas as contas";
         const targetAvatarUrl = targetUser ? await fetchTargetAvatar(targetUser) : "";
-        return { text: `✅ **Auto Giro iniciado** para ${who}!`, activeBotNames: ["Auto Giro"], targetAvatarUrl };
+        const targetPing = targetUser ? (getClaimReactBot(targetUser)?.getPing() ?? -1) : -1;
+        const targetName = targetUser ?? undefined;
+        return { text: `✅ **Auto Giro iniciado** para ${who}!`, activeBotNames: ["Auto Giro"], targetAvatarUrl, targetPing, targetName };
       } else {
         const targets = targetUser
           ? [targetUser]
@@ -253,7 +255,9 @@ async function syncClaimReactBot(username: string) {
         }
         const who = targetUser ? `\`${targetUser}\`` : "todas as contas";
         const targetAvatarUrl = targetUser ? await fetchTargetAvatar(targetUser) : "";
-        return { text: `🛑 **Auto Giro parado** para ${who}!`, activeBotNames: [], targetAvatarUrl };
+        const targetPing = targetUser ? (getClaimReactBot(targetUser)?.getPing() ?? -1) : -1;
+        const targetName = targetUser ?? undefined;
+        return { text: `🛑 **Auto Giro parado** para ${who}!`, activeBotNames: [], targetAvatarUrl, targetPing, targetName };
       }
     };
     console.log(`[AdminController] Comandos !c / !pr habilitados para admin "${username}"`);
