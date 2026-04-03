@@ -16,7 +16,8 @@
     "discord.js-selfbot-v13": "^3.7.1",
     "drizzle-orm": "catalog:",
     "express": "^5",
-    "got-scraping": "^4.2.1"
+    "got-scraping": "^4.2.1",
+    "ytsr": "^3.8.4"
   },
   "devDependencies": {
     "@types/cookie-parser": "^1.4.10",
