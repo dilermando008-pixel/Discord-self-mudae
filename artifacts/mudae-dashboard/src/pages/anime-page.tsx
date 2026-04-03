@@ -103,7 +103,7 @@ function useAnimeInfo(id: string | null, dub: boolean) {
   return { data, loading, error };
 }
 
-interface StreamSource { url: string; name: string }
+interface StreamSource { url: string; name: string; proxy?: boolean }
 
 function useStreamSources(malId: number | null, title: string, ep: number, dub: boolean) {
   const [sources, setSources] = useState<StreamSource[]>([]);
@@ -197,7 +197,13 @@ function EmbedPlayer({
 
   useEffect(() => { setSrcIdx(0); }, [sources]);
 
-  const activeUrl = sources[srcIdx]?.url ?? null;
+  const activeSource = sources[srcIdx] ?? null;
+  const token = localStorage.getItem("mudae_token") ?? "";
+  const activeUrl = activeSource
+    ? activeSource.proxy
+      ? `${BASE}api/anime/video-proxy?token=${encodeURIComponent(token)}&url=${encodeURIComponent(activeSource.url)}`
+      : activeSource.url
+    : null;
   const malUrl = malId
     ? `https://myanimelist.net/anime/${malId}`
     : `https://myanimelist.net/anime/search.php?q=${encodeURIComponent(animeTitle)}`;
@@ -305,14 +311,27 @@ function EmbedPlayer({
         )}
 
         {activeUrl && !loading && (
-          <iframe
-            key={activeUrl}
-            src={activeUrl}
-            className="w-full h-full border-0"
-            allowFullScreen
-            allow="fullscreen; autoplay; encrypted-media; picture-in-picture"
-            title={`${animeTitle} - ${episodeTitle}`}
-          />
+          activeSource?.proxy ? (
+            <video
+              key={activeUrl}
+              src={activeUrl}
+              className="w-full h-full"
+              controls
+              autoPlay
+              playsInline
+              preload="metadata"
+              controlsList="nodownload"
+            />
+          ) : (
+            <iframe
+              key={activeUrl}
+              src={activeUrl}
+              className="w-full h-full border-0"
+              allowFullScreen
+              allow="fullscreen; autoplay; encrypted-media; picture-in-picture"
+              title={`${animeTitle} - ${episodeTitle}`}
+            />
+          )
         )}
       </div>
     </motion.div>

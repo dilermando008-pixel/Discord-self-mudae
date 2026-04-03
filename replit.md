@@ -4,6 +4,15 @@
 
 A full-stack automation dashboard for the Mudae Discord bot. Users can manage and toggle automation bots (Auto Claim, Auto Giro, Auto KL, Auto React/Kakera), configure their Discord token, and manage accounts (admin only).
 
+## Anime Streaming
+
+- **AniList GraphQL** for browse/search/seasonal (`https://graphql.anilist.co`)
+- **AllAnime GraphQL** (`https://api.allanime.day`) for episode stream sources
+  - Encrypted `--` URLs decoded server-side via XOR with byte 56
+  - `Yt-mp4` (type `player`, priority 7.9) → CDN URL at `tools.fast4speed.rsvp/media9/videos/{showId}/sub/{ep}?v=22`
+  - Backend proxy: `GET /api/anime/video-proxy?url=...&token=...` — adds `Referer: allanime.day`, supports Range requests (206 Partial Content for seeking)
+  - `<video>` tag used for proxy sources; `<iframe>` for legacy embed sources
+
 ## Stack
 
 - **Monorepo tool**: pnpm workspaces

@@ -108,20 +108,46 @@ async function findAllAnimeId(malId: number | null, title: string): Promise<stri
   }
 }
 
-async function getAllAnimeSources(showId: string, ep: string, dub: boolean): Promise<{ url: string; name: string }[]> {
+function decodeAllAnimeUrl(encoded: string): string | null {
+  if (!encoded.startsWith("--")) return null;
+  const hex = encoded.slice(2);
+  let result = "";
+  for (let i = 0; i < hex.length; i += 2) {
+    const byte = parseInt(hex.slice(i, i + 2), 16);
+    if (isNaN(byte)) return null;
+    result += String.fromCharCode(byte ^ 56);
+  }
+  if (result.startsWith("/")) return `https://blog.allanime.day${result}`;
+  if (result.startsWith("//")) return `https:${result}`;
+  return result;
+}
+
+async function getAllAnimeSources(showId: string, ep: string, dub: boolean): Promise<{ url: string; name: string; proxy?: boolean }[]> {
   try {
     const tl = dub ? "dub" : "sub";
     const data = await allAnimeQuery(
       `{ episode(showId: ${JSON.stringify(showId)}, episodeString: ${JSON.stringify(ep)}, translationType: ${tl}) { sourceUrls } }`
     );
     const sourceUrls: any[] = data?.data?.episode?.sourceUrls ?? [];
-    return sourceUrls
-      .filter((s: any) => s.type === "iframe" && s.sourceUrl && !s.sourceUrl.startsWith("--"))
-      .sort((a: any, b: any) => (b.priority ?? 0) - (a.priority ?? 0))
-      .map((s: any) => ({
-        url: s.sourceUrl.startsWith("//") ? `https:${s.sourceUrl}` : s.sourceUrl,
-        name: s.sourceName ?? "Server",
-      }));
+    const results: { url: string; name: string; priority: number; proxy?: boolean }[] = [];
+
+    for (const s of sourceUrls) {
+      if (!s.sourceUrl) continue;
+
+      if (s.type === "player" && s.sourceUrl.startsWith("--")) {
+        const decoded = decodeAllAnimeUrl(s.sourceUrl);
+        if (decoded) {
+          results.push({ url: decoded, name: s.sourceName ?? "Direct", priority: s.priority ?? 0, proxy: true });
+        }
+      } else if (s.type === "iframe" && !s.sourceUrl.startsWith("--")) {
+        const url = s.sourceUrl.startsWith("//") ? `https:${s.sourceUrl}` : s.sourceUrl;
+        results.push({ url, name: s.sourceName ?? "Server", priority: s.priority ?? 0 });
+      }
+    }
+
+    return results
+      .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))
+      .map(({ url, name, proxy }) => ({ url, name, ...(proxy ? { proxy: true } : {}) }));
   } catch {
     return [];
   }
@@ -237,6 +263,58 @@ router.get("/anime/info/:id", async (req, res) => {
     return res.json({ ...mapped, characters: chars });
   } catch (e: any) {
     return res.status(500).json({ error: e.message });
+  }
+});
+
+router.get("/anime/video-proxy", async (req, res) => {
+  const { token } = req.query as any;
+  if (token) req.headers["authorization"] = `Bearer ${token}`;
+  const user = await getSessionUser(req);
+  if (!user) return res.status(401).json({ error: "Unauthorized" });
+
+  const { url } = req.query as any;
+  if (!url) return res.status(400).send("url required");
+
+  try {
+    const upstream = await fetch(decodeURIComponent(url), {
+      headers: {
+        "Referer": "https://allanime.day",
+        "Origin": "https://allanime.day",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        ...(req.headers["range"] ? { "Range": req.headers["range"] as string } : {}),
+      },
+      signal: AbortSignal.timeout(15000),
+    });
+
+    if (!upstream.ok && upstream.status !== 206) {
+      return res.status(upstream.status).send("Upstream error");
+    }
+
+    const ct = upstream.headers.get("content-type") ?? "application/octet-stream";
+    res.setHeader("Content-Type", ct.includes("m3u8") ? ct : "video/mp4");
+    res.setHeader("Accept-Ranges", "bytes");
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    const contentLength = upstream.headers.get("content-length");
+    if (contentLength) res.setHeader("Content-Length", contentLength);
+    const contentRange = upstream.headers.get("content-range");
+    if (contentRange) res.setHeader("Content-Range", contentRange);
+    res.status(upstream.status);
+
+    if (!upstream.body) return res.end();
+    const reader = upstream.body.getReader();
+    const pump = async () => {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) { res.end(); break; }
+        if (!res.write(value)) {
+          await new Promise(resolve => res.once("drain", resolve));
+        }
+      }
+    };
+    req.on("close", () => reader.cancel());
+    await pump();
+  } catch (e: any) {
+    if (!res.headersSent) res.status(500).send(e.message);
   }
 });
 
