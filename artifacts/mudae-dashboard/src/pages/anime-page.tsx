@@ -203,6 +203,145 @@ function AnimeCard({ anime, onSelect, isDub }: { anime: AnimeMedia; onSelect: (a
   );
 }
 
+// ─── NowPlayingBar ────────────────────────────────────────────────────────────
+
+function NowPlayingBar({
+  anime, ep, episodes, onOpenEp, onClose,
+}: {
+  anime: AnimeMedia;
+  ep: EpItem;
+  episodes: EpItem[];
+  onOpenEp: (ep: EpItem) => void;
+  onClose: () => void;
+}) {
+  const [autoAdvance, setAutoAdvance] = useState(false);
+  const [countdown, setCountdown] = useState(24 * 60);
+  const idx = episodes.findIndex(e => e.id === ep.id);
+  const hasPrev = idx > 0;
+  const hasNext = idx < episodes.length - 1;
+
+  useEffect(() => { setCountdown(24 * 60); }, [ep.id]);
+
+  useEffect(() => {
+    if (!autoAdvance || !hasNext) return;
+    if (countdown <= 0) { onOpenEp(episodes[idx + 1]); return; }
+    const t = setInterval(() => setCountdown(c => c - 1), 1000);
+    return () => clearInterval(t);
+  }, [autoAdvance, countdown, hasNext, idx, episodes, ep.id, onOpenEp]);
+
+  const openAtTime = (sec: number) => {
+    window.open(animeFireEpUrl(anime.title, ep.num) + `#t=${sec}`, "_blank", "noopener,noreferrer");
+  };
+
+  const fmt = (s: number) =>
+    `${Math.floor(s / 60).toString().padStart(2, "0")}:${(s % 60).toString().padStart(2, "0")}`;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 80 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: 80 }}
+      className="fixed bottom-0 left-0 right-0 z-[70] bg-black/95 border-t border-white/10 backdrop-blur-md"
+    >
+      <div className="max-w-5xl mx-auto px-4 py-3 flex items-center gap-3 flex-wrap">
+        {/* Thumb */}
+        {anime.image && (
+          <img src={anime.image} className="w-9 h-12 object-cover rounded shrink-0 ring-1 ring-white/10" alt="" />
+        )}
+
+        {/* Info */}
+        <div className="flex-1 min-w-0">
+          <p className="text-white text-sm font-semibold truncate leading-tight">{anime.title}</p>
+          <p className="text-white/40 text-xs mt-0.5">Episódio {ep.num} • 🇧🇷 AnimeFire</p>
+        </div>
+
+        {/* Controls */}
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {/* Skip intro */}
+          <button
+            onClick={() => openAtTime(90)}
+            title="Pular 1:30 min (abertura)"
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white/10 hover:bg-white/20 text-white/60 hover:text-white transition-colors border border-white/10"
+          >
+            <span className="text-base leading-none">⏭</span> Abertura
+          </button>
+
+          {/* Skip credits */}
+          <button
+            onClick={() => openAtTime(1290)}
+            title="Ir para 21:30 min (pular créditos)"
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white/10 hover:bg-white/20 text-white/60 hover:text-white transition-colors border border-white/10"
+          >
+            <span className="text-base leading-none">⏭</span> Créditos
+          </button>
+
+          {/* Divider */}
+          <div className="w-px h-5 bg-white/15 mx-1" />
+
+          {/* Prev episode */}
+          <button
+            onClick={() => hasPrev && onOpenEp(episodes[idx - 1])}
+            disabled={!hasPrev}
+            title="Episódio anterior"
+            className={cn(
+              "p-1.5 rounded-lg transition-colors border",
+              hasPrev
+                ? "bg-white/10 hover:bg-white/20 text-white/70 hover:text-white border-white/10"
+                : "opacity-25 cursor-not-allowed bg-transparent border-transparent"
+            )}
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+
+          {/* Next episode */}
+          <button
+            onClick={() => hasNext && onOpenEp(episodes[idx + 1])}
+            disabled={!hasNext}
+            title="Próximo episódio"
+            className={cn(
+              "p-1.5 rounded-lg transition-colors border",
+              hasNext
+                ? "bg-primary/80 hover:bg-primary text-white border-primary/50"
+                : "opacity-25 cursor-not-allowed bg-transparent border-transparent"
+            )}
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+
+          {/* Auto-advance toggle */}
+          {hasNext && (
+            <button
+              onClick={() => { setAutoAdvance(a => !a); if (!autoAdvance) setCountdown(24 * 60); }}
+              title={autoAdvance ? "Desativar avanço automático" : "Ativar avanço automático"}
+              className={cn(
+                "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-all min-w-[96px] justify-center",
+                autoAdvance
+                  ? "bg-primary/20 border-primary/60 text-primary"
+                  : "bg-white/5 border-white/10 text-white/40 hover:text-white/70 hover:bg-white/10"
+              )}
+            >
+              <PlayCircle className="w-3.5 h-3.5 shrink-0" />
+              {autoAdvance ? fmt(countdown) : "Auto"}
+            </button>
+          )}
+
+          {/* Divider */}
+          <div className="w-px h-5 bg-white/15 mx-1" />
+
+          {/* Close */}
+          <button
+            onClick={onClose}
+            title="Fechar controles"
+            className="p-1.5 rounded-lg text-white/25 hover:text-white/70 transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
 // ─── AnimeDetail ──────────────────────────────────────────────────────────────
 
 function AnimeDetail({
@@ -396,7 +535,7 @@ function AnimeDetail({
                         "relative px-4 py-2 rounded-xl text-sm font-bold transition-all border",
                         isCurrent
                           ? "bg-primary text-white border-primary shadow-lg shadow-primary/40 cursor-default scale-105"
-                          : "bg-white/8 border-white/15 text-white/70 hover:bg-white/15 hover:text-white hover:border-white/30"
+                          : "bg-white/10 border-white/20 text-white/70 hover:bg-white/20 hover:text-white hover:border-white/30"
                       )}
                     >
                       <span className="block text-xs opacity-60 font-normal leading-none mb-0.5">Temporada</span>
@@ -659,7 +798,7 @@ export function AnimePage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedAnime, setSelectedAnime] = useState<AnimeMedia | null>(null);
   const [selectedSeasons, setSelectedSeasons] = useState<SeasonEntry[]>([]);
-  const [toast, setToast] = useState<{ title: string; ep: number; url: string } | null>(null);
+  const [nowPlaying, setNowPlaying] = useState<{ anime: AnimeMedia; ep: EpItem; episodes: EpItem[] } | null>(null);
   const [selectedGenre, setSelectedGenre] = useState("Action");
   const [historyTick, setHistoryTick] = useState(0);
 
@@ -702,13 +841,20 @@ export function AnimePage() {
     setSelectedSeasons([]);
   };
 
-  const handlePlay = (anime: AnimeMedia, ep: EpItem, _episodes: EpItem[]) => {
-    const url = animeFireEpUrl(anime.title, ep.num);
-    window.open(url, "_blank", "noopener,noreferrer");
+  const openEpisode = (anime: AnimeMedia, ep: EpItem, episodes: EpItem[]) => {
+    window.open(animeFireEpUrl(anime.title, ep.num), "_blank", "noopener,noreferrer");
     saveHistory({ animeId: anime.id, malId: anime.malId, title: anime.title, image: anime.image, episodeNum: ep.num });
     setHistoryTick(t => t + 1);
-    setToast({ title: anime.title, ep: ep.num, url });
-    setTimeout(() => setToast(null), 4000);
+    setNowPlaying({ anime, ep, episodes });
+  };
+
+  const handlePlay = (anime: AnimeMedia, ep: EpItem, episodes: EpItem[]) => {
+    openEpisode(anime, ep, episodes);
+  };
+
+  const handleNowPlayingNav = (ep: EpItem) => {
+    if (!nowPlaying) return;
+    openEpisode(nowPlaying.anime, ep, nowPlaying.episodes);
   };
 
   return (
@@ -768,7 +914,7 @@ export function AnimePage() {
                     "px-3 py-1 rounded-full text-xs font-medium transition-all border",
                     selectedGenre === g.value
                       ? "bg-primary border-primary text-white shadow shadow-primary/30"
-                      : "bg-white/5 border-white/15 text-white/60 hover:bg-white/10 hover:text-white"
+                      : "bg-white/5 border-white/20 text-white/60 hover:bg-white/10 hover:text-white"
                   )}
                 >
                   {g.label}
@@ -812,33 +958,17 @@ export function AnimePage() {
         )}
       </AnimatePresence>
 
-      {/* PT-BR toast notification */}
+      {/* Now Playing bar */}
       <AnimatePresence>
-        {toast && (
-          <motion.div
-            key="ptbr-toast"
-            initial={{ opacity: 0, y: 60 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 60 }}
-            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[80] flex items-center gap-3 bg-black/90 border border-green-600/50 text-white rounded-xl px-5 py-3 shadow-xl shadow-black/50 backdrop-blur"
-          >
-            <span className="text-xl">🇧🇷</span>
-            <div>
-              <p className="text-sm font-semibold text-green-400">Abrindo no AnimeFire...</p>
-              <p className="text-xs text-white/60 line-clamp-1">{toast.title} — Episódio {toast.ep}</p>
-            </div>
-            <a
-              href={toast.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="ml-2 text-xs text-green-400 hover:text-green-300 underline underline-offset-2 whitespace-nowrap"
-            >
-              Abrir novamente
-            </a>
-            <button onClick={() => setToast(null)} className="ml-1 text-white/40 hover:text-white transition-colors">
-              <X className="w-4 h-4" />
-            </button>
-          </motion.div>
+        {nowPlaying && (
+          <NowPlayingBar
+            key={nowPlaying.anime.id}
+            anime={nowPlaying.anime}
+            ep={nowPlaying.ep}
+            episodes={nowPlaying.episodes}
+            onOpenEp={handleNowPlayingNav}
+            onClose={() => setNowPlaying(null)}
+          />
         )}
       </AnimatePresence>
     </div>
