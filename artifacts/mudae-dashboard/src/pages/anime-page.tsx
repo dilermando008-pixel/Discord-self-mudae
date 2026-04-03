@@ -460,42 +460,78 @@ function AnimeDetail({
           </div>
         </div>
 
-        {/* Seasons / Related series */}
+        {/* Seasons selector */}
         {(() => {
-          const seasons = (displayed.relations ?? []).filter(r =>
+          const relSeasons = (displayed.relations ?? []).filter(r =>
             ["SEQUEL", "PREQUEL", "PARENT", "ALTERNATIVE_VERSION"].includes(r.type) &&
-            ["TV", "TV_SHORT", "ONA"].includes(r.mediaType ?? "")
+            ["TV", "TV_SHORT", "ONA", "MOVIE"].includes(r.mediaType ?? "")
           );
-          if (!seasons.length) return null;
+          if (!relSeasons.length) return null;
+
+          const prequels = relSeasons.filter(r => r.type === "PREQUEL" || r.type === "PARENT");
+          const sequels = relSeasons.filter(r => r.type === "SEQUEL");
+          const alts = relSeasons.filter(r => r.type === "ALTERNATIVE_VERSION");
+
+          const mainSeasons: { id: string; title: string; image: string; mediaType: string | null; isCurrent: boolean }[] = [
+            ...prequels.map(r => ({ id: r.id, title: r.title ?? "", image: r.image ?? "", mediaType: r.mediaType ?? null, isCurrent: false })),
+            { id: displayed.id, title: displayed.title, image: displayed.image, mediaType: displayed.format, isCurrent: true },
+            ...sequels.map(r => ({ id: r.id, title: r.title ?? "", image: r.image ?? "", mediaType: r.mediaType ?? null, isCurrent: false })),
+          ];
+
+          const currentSeasonNum = mainSeasons.findIndex(s => s.isCurrent) + 1;
+
+          const navigateTo = (id: string, title: string, image: string, mediaType: string | null) =>
+            onSelectAnime?.({
+              id, malId: null, title, titleEn: null, titleJp: null,
+              image, cover: image, rating: null, episodes: null,
+              status: null, genres: [], season: null, year: null,
+              format: mediaType, description: null, studios: [], relations: [],
+            });
+
           return (
             <div className="mb-8">
               <h2 className="text-lg font-bold text-white mb-3 flex items-center gap-2">
                 <Layers className="w-5 h-5 text-primary" />
-                Outras temporadas
+                Temporadas
+                <span className="text-white/40 text-sm font-normal ml-1">— assistindo T{currentSeasonNum}</span>
               </h2>
-              <div className="flex gap-3 overflow-x-auto pb-2">
-                {/* Current anime */}
-                <div className="shrink-0 w-24 cursor-default opacity-100 ring-2 ring-primary ring-offset-2 ring-offset-black rounded-xl">
-                  <img src={displayed.image} alt={displayed.title} className="w-full aspect-[2/3] object-cover rounded-xl" />
-                  <p className="text-white/80 text-[0.6rem] text-center mt-1 line-clamp-2 font-medium">{displayed.title}</p>
-                </div>
-                {seasons.map(r => (
+
+              {/* Numbered season buttons */}
+              <div className="flex flex-wrap gap-2 mb-3">
+                {mainSeasons.map((s, i) => (
                   <button
-                    key={r.id}
-                    onClick={() => onSelectAnime?.({
-                      id: r.id, malId: null, title: r.title ?? "", titleEn: null, titleJp: null,
-                      image: r.image ?? "", cover: r.image ?? "", rating: null, episodes: null,
-                      status: null, genres: [], season: null, year: null, format: r.mediaType ?? null,
-                      description: null, studios: [], relations: [],
-                    })}
-                    className="shrink-0 w-24 group opacity-70 hover:opacity-100 transition-opacity"
+                    key={s.id}
+                    title={s.title}
+                    disabled={s.isCurrent}
+                    onClick={() => navigateTo(s.id, s.title, s.image, s.mediaType)}
+                    className={cn(
+                      "relative px-4 py-2 rounded-xl text-sm font-bold transition-all border",
+                      s.isCurrent
+                        ? "bg-primary text-white border-primary shadow-lg shadow-primary/40 cursor-default scale-105"
+                        : "bg-white/8 border-white/15 text-white/70 hover:bg-white/15 hover:text-white hover:border-white/30"
+                    )}
                   >
-                    <img src={r.image} alt={r.title} className="w-full aspect-[2/3] object-cover rounded-xl group-hover:ring-2 group-hover:ring-primary" />
-                    <p className="text-white/60 text-[0.6rem] text-center mt-1 line-clamp-2">{r.title}</p>
-                    <p className="text-primary/70 text-[0.55rem] text-center">{r.type}</p>
+                    <span className="block text-xs opacity-60 font-normal leading-none mb-0.5">Temporada</span>
+                    {i + 1}
                   </button>
                 ))}
               </div>
+
+              {/* Alternative versions (OVA / especiais) */}
+              {alts.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {alts.map((r, i) => (
+                    <button
+                      key={r.id}
+                      title={r.title ?? ""}
+                      onClick={() => navigateTo(r.id, r.title ?? "", r.image ?? "", r.mediaType ?? null)}
+                      className="px-3 py-1.5 rounded-lg text-xs border bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:text-white/80 transition-all"
+                    >
+                      {r.title ?? `Alternativo ${i + 1}`}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           );
         })()}
@@ -655,7 +691,7 @@ const GENRES = [
 
 export function AnimePage() {
   const [tab, setTab] = useState<Tab>("popular");
-  const [isDub, setIsDub] = useState(false);
+  const [isDub, setIsDub] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedAnime, setSelectedAnime] = useState<AnimeMedia | null>(null);
   const [playingEp, setPlayingEp] = useState<{ ep: EpItem; anime: AnimeMedia; episodes: EpItem[] } | null>(null);
