@@ -272,6 +272,16 @@ function EmbedPlayer({
               <ChevronRight className="w-5 h-5" />
             </button>
           )}
+          {/* PT-BR dub button — opens AnimeFire in browser (server-side blocked by Cloudflare) */}
+          <a
+            href={`https://animefire.plus/pesquisar/${encodeURIComponent(animeTitle.toLowerCase().replace(/\s+/g, "-"))}/1`}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Assistir dublado PT-BR no AnimeFire"
+            className="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold bg-green-700/30 border border-green-600/40 text-green-400 hover:bg-green-700/50 hover:text-green-300 transition-colors"
+          >
+            🇧🇷 PT-BR
+          </a>
           <a href={malUrl} target="_blank" rel="noopener noreferrer"
             className="text-white/70 hover:text-white transition-colors p-1 hover:bg-white/10 rounded" title="MAL">
             <ExternalLink className="w-4 h-4" />
