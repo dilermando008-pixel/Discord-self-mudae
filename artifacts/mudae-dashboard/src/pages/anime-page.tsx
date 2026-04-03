@@ -53,6 +53,34 @@ interface EpItem {
   title?: string;
 }
 
+interface SeasonEntry {
+  id: string;
+  title: string;
+  image: string;
+  mediaType: string | null;
+}
+
+interface HistoryEntry {
+  animeId: string;
+  malId: number | null;
+  title: string;
+  image: string;
+  episodeNum: number;
+  watchedAt: number;
+}
+
+const HISTORY_KEY = "anime_watch_history";
+function loadHistory(): HistoryEntry[] {
+  try { return JSON.parse(localStorage.getItem(HISTORY_KEY) ?? "[]"); }
+  catch { return []; }
+}
+function saveHistory(entry: Omit<HistoryEntry, "watchedAt">) {
+  const prev = loadHistory().filter(h => h.animeId !== entry.animeId || h.episodeNum !== entry.episodeNum);
+  const next = [{ ...entry, watchedAt: Date.now() }, ...prev].slice(0, 30);
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+}
+function clearHistory() { localStorage.removeItem(HISTORY_KEY); }
+
 // ─── Hooks ────────────────────────────────────────────────────────────────────
 
 function useList(endpoint: string, deps: any[] = []) {
@@ -351,13 +379,14 @@ function EmbedPlayer({
 // ─── AnimeDetail ──────────────────────────────────────────────────────────────
 
 function AnimeDetail({
-  anime, isDub, onBack, onPlay, onSelectAnime,
+  anime, isDub, onBack, onPlay, onSelectAnime, knownSeasons = [],
 }: {
   anime: AnimeMedia;
   isDub: boolean;
   onBack: () => void;
   onPlay: (ep: EpItem, episodes: EpItem[]) => void;
-  onSelectAnime?: (a: AnimeMedia) => void;
+  onSelectAnime?: (a: AnimeMedia, seasons: SeasonEntry[]) => void;
+  knownSeasons?: SeasonEntry[];
 }) {
   const { data: detail, loading, error } = useAnimeInfo(anime.id, isDub);
   const epCount = detail?.episodes ?? anime.episodes ?? 0;
@@ -476,68 +505,91 @@ function AnimeDetail({
             ["SEQUEL", "PREQUEL", "PARENT", "ALTERNATIVE_VERSION"].includes(r.type) &&
             ["TV", "TV_SHORT", "ONA", "MOVIE"].includes(r.mediaType ?? "")
           );
-          if (!relSeasons.length) return null;
 
           const prequels = relSeasons.filter(r => r.type === "PREQUEL" || r.type === "PARENT");
           const sequels = relSeasons.filter(r => r.type === "SEQUEL");
           const alts = relSeasons.filter(r => r.type === "ALTERNATIVE_VERSION");
 
-          const mainSeasons: { id: string; title: string; image: string; mediaType: string | null; isCurrent: boolean }[] = [
-            ...prequels.map(r => ({ id: r.id, title: r.title ?? "", image: r.image ?? "", mediaType: r.mediaType ?? null, isCurrent: false })),
-            { id: displayed.id, title: displayed.title, image: displayed.image, mediaType: displayed.format, isCurrent: true },
-            ...sequels.map(r => ({ id: r.id, title: r.title ?? "", image: r.image ?? "", mediaType: r.mediaType ?? null, isCurrent: false })),
+          // Build from relations
+          const relMain: SeasonEntry[] = [
+            ...prequels.map(r => ({ id: r.id, title: r.title ?? "", image: r.image ?? "", mediaType: r.mediaType ?? null })),
+            { id: displayed.id, title: displayed.title, image: displayed.image, mediaType: displayed.format ?? null },
+            ...sequels.map(r => ({ id: r.id, title: r.title ?? "", image: r.image ?? "", mediaType: r.mediaType ?? null })),
           ];
 
-          const currentSeasonNum = mainSeasons.findIndex(s => s.isCurrent) + 1;
+          // Merge with knownSeasons: accumulate discovered seasons across navigation
+          const mergedMap = new Map<string, SeasonEntry>();
+          knownSeasons.forEach(s => mergedMap.set(s.id, s));
+          relMain.forEach(s => mergedMap.set(s.id, s));
+          // Preserve ordering: knownSeasons order first, then append any new ones
+          const orderedIds = [
+            ...knownSeasons.map(s => s.id),
+            ...relMain.map(s => s.id).filter(id => !knownSeasons.find(k => k.id === id)),
+          ];
+          const finalSeasons: SeasonEntry[] = orderedIds.map(id => mergedMap.get(id)!).filter(Boolean);
 
-          const navigateTo = (id: string, title: string, image: string, mediaType: string | null) =>
-            onSelectAnime?.({
-              id, malId: null, title, titleEn: null, titleJp: null,
-              image, cover: image, rating: null, episodes: null,
-              status: null, genres: [], season: null, year: null,
-              format: mediaType, description: null, studios: [], relations: [],
-            });
+          if (finalSeasons.length <= 1 && !alts.length) return null;
+
+          const currentIdx = finalSeasons.findIndex(s => s.id === displayed.id);
+          const currentSeasonNum = currentIdx + 1;
+
+          const navigateTo = (entry: SeasonEntry) => {
+            onSelectAnime?.(
+              {
+                id: entry.id, malId: null, title: entry.title, titleEn: null, titleJp: null,
+                image: entry.image, cover: entry.image, rating: null, episodes: null,
+                status: null, genres: [], season: null, year: null,
+                format: entry.mediaType, description: null, studios: [], relations: [],
+              },
+              finalSeasons
+            );
+          };
 
           return (
             <div className="mb-8">
               <h2 className="text-lg font-bold text-white mb-3 flex items-center gap-2">
                 <Layers className="w-5 h-5 text-primary" />
                 Temporadas
-                <span className="text-white/40 text-sm font-normal ml-1">— assistindo T{currentSeasonNum}</span>
+                {currentSeasonNum > 0 && (
+                  <span className="text-white/40 text-sm font-normal ml-1">— assistindo T{currentSeasonNum}</span>
+                )}
               </h2>
 
               {/* Numbered season buttons */}
               <div className="flex flex-wrap gap-2 mb-3">
-                {mainSeasons.map((s, i) => (
-                  <button
-                    key={s.id}
-                    title={s.title}
-                    disabled={s.isCurrent}
-                    onClick={() => navigateTo(s.id, s.title, s.image, s.mediaType)}
-                    className={cn(
-                      "relative px-4 py-2 rounded-xl text-sm font-bold transition-all border",
-                      s.isCurrent
-                        ? "bg-primary text-white border-primary shadow-lg shadow-primary/40 cursor-default scale-105"
-                        : "bg-white/8 border-white/15 text-white/70 hover:bg-white/15 hover:text-white hover:border-white/30"
-                    )}
-                  >
-                    <span className="block text-xs opacity-60 font-normal leading-none mb-0.5">Temporada</span>
-                    {i + 1}
-                  </button>
-                ))}
+                {finalSeasons.map((s, i) => {
+                  const isCurrent = s.id === displayed.id;
+                  return (
+                    <button
+                      key={s.id}
+                      title={s.title}
+                      disabled={isCurrent}
+                      onClick={() => navigateTo(s)}
+                      className={cn(
+                        "relative px-4 py-2 rounded-xl text-sm font-bold transition-all border",
+                        isCurrent
+                          ? "bg-primary text-white border-primary shadow-lg shadow-primary/40 cursor-default scale-105"
+                          : "bg-white/8 border-white/15 text-white/70 hover:bg-white/15 hover:text-white hover:border-white/30"
+                      )}
+                    >
+                      <span className="block text-xs opacity-60 font-normal leading-none mb-0.5">Temporada</span>
+                      {i + 1}
+                    </button>
+                  );
+                })}
               </div>
 
-              {/* Alternative versions (OVA / especiais) */}
+              {/* Alternative versions */}
               {alts.length > 0 && (
                 <div className="flex flex-wrap gap-2">
-                  {alts.map((r, i) => (
+                  {alts.map((r) => (
                     <button
                       key={r.id}
                       title={r.title ?? ""}
-                      onClick={() => navigateTo(r.id, r.title ?? "", r.image ?? "", r.mediaType ?? null)}
+                      onClick={() => navigateTo({ id: r.id, title: r.title ?? "", image: r.image ?? "", mediaType: r.mediaType ?? null })}
                       className="px-3 py-1.5 rounded-lg text-xs border bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:text-white/80 transition-all"
                     >
-                      {r.title ?? `Alternativo ${i + 1}`}
+                      {r.title ?? "Versão alternativa"}
                     </button>
                   ))}
                 </div>
@@ -681,22 +733,100 @@ function AnimeGrid({ data, loading, error, isDub, onSelect }: {
   );
 }
 
+// ─── ContinueWatching ─────────────────────────────────────────────────────────
+
+function ContinueWatching({ onSelect, onClear }: {
+  onSelect: (entry: HistoryEntry) => void;
+  onClear: () => void;
+}) {
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  useEffect(() => { setHistory(loadHistory()); }, []);
+  if (!history.length) return null;
+
+  // Show most recent episode per anime
+  const seen = new Set<string>();
+  const unique = history.filter(h => { if (seen.has(h.animeId)) return false; seen.add(h.animeId); return true; });
+
+  return (
+    <div className="mb-6">
+      <div className="flex items-center justify-between mb-3">
+        <h2 className="text-sm font-bold text-white flex items-center gap-2">
+          <PlayCircle className="w-4 h-4 text-primary" />
+          Continue Assistindo
+        </h2>
+        <button onClick={() => { clearHistory(); setHistory([]); onClear(); }}
+          className="text-xs text-white/30 hover:text-white/60 transition-colors">
+          Limpar
+        </button>
+      </div>
+      <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-thin">
+        {unique.map(h => (
+          <button
+            key={h.animeId}
+            onClick={() => onSelect(h)}
+            className="shrink-0 group relative w-28"
+          >
+            <div className="relative rounded-xl overflow-hidden aspect-[2/3] mb-1.5 border border-white/10 group-hover:border-primary/50 transition-colors">
+              {h.image ? (
+                <img src={h.image} alt={h.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+              ) : (
+                <div className="w-full h-full bg-secondary/30 flex items-center justify-center">
+                  <Film className="w-6 h-6 text-white/20" />
+                </div>
+              )}
+              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
+              <div className="absolute bottom-1.5 left-0 right-0 px-1.5">
+                <div className="bg-primary/90 text-white text-[0.6rem] font-bold rounded px-1.5 py-0.5 text-center">
+                  Ep. {h.episodeNum}
+                </div>
+              </div>
+              <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                <div className="bg-primary/80 rounded-full p-2">
+                  <Play className="w-4 h-4 text-white fill-white" />
+                </div>
+              </div>
+            </div>
+            <p className="text-white/70 text-[0.65rem] line-clamp-2 leading-tight text-left group-hover:text-white transition-colors">
+              {h.title}
+            </p>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // ─── AnimePage ────────────────────────────────────────────────────────────────
 
-type Tab = "popular" | "airing" | "seasonal" | "movies" | "search";
+type Tab = "popular" | "airing" | "seasonal" | "movies" | "top" | "search" | "genre";
 
 const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
   { id: "popular", label: "Populares", icon: <Star className="w-3.5 h-3.5" /> },
   { id: "airing", label: "No Ar", icon: <Tv className="w-3.5 h-3.5" /> },
   { id: "seasonal", label: "Temporada", icon: <Calendar className="w-3.5 h-3.5" /> },
+  { id: "top", label: "Top", icon: <Star className="w-3.5 h-3.5 fill-yellow-400 text-yellow-400" /> },
   { id: "movies", label: "Filmes", icon: <Film className="w-3.5 h-3.5" /> },
+  { id: "genre", label: "Gênero", icon: <Layers className="w-3.5 h-3.5" /> },
   { id: "search", label: "Buscar", icon: <Search className="w-3.5 h-3.5" /> },
 ];
 
-const GENRES = [
-  "Action", "Adventure", "Comedy", "Drama", "Fantasy", "Horror",
-  "Mecha", "Music", "Mystery", "Psychological", "Romance", "Sci-Fi",
-  "Slice of Life", "Sports", "Supernatural", "Thriller",
+const GENRES: { label: string; value: string }[] = [
+  { label: "Ação", value: "Action" },
+  { label: "Aventura", value: "Adventure" },
+  { label: "Comédia", value: "Comedy" },
+  { label: "Drama", value: "Drama" },
+  { label: "Fantasia", value: "Fantasy" },
+  { label: "Horror", value: "Horror" },
+  { label: "Mecha", value: "Mecha" },
+  { label: "Mistério", value: "Mystery" },
+  { label: "Psicológico", value: "Psychological" },
+  { label: "Romance", value: "Romance" },
+  { label: "Ficção Científica", value: "Sci-Fi" },
+  { label: "Slice of Life", value: "Slice of Life" },
+  { label: "Esportes", value: "Sports" },
+  { label: "Sobrenatural", value: "Supernatural" },
+  { label: "Thriller", value: "Thriller" },
+  { label: "Mahou Shoujo", value: "Mahou Shoujo" },
 ];
 
 export function AnimePage() {
@@ -704,12 +834,17 @@ export function AnimePage() {
   const [isDub, setIsDub] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedAnime, setSelectedAnime] = useState<AnimeMedia | null>(null);
+  const [selectedSeasons, setSelectedSeasons] = useState<SeasonEntry[]>([]);
   const [playingEp, setPlayingEp] = useState<{ ep: EpItem; anime: AnimeMedia; episodes: EpItem[] } | null>(null);
+  const [selectedGenre, setSelectedGenre] = useState("Action");
+  const [historyTick, setHistoryTick] = useState(0);
 
   const trending = useList(`/api/anime/trending?filter=popular`);
   const airing = useList(`/api/anime/trending?filter=airing`);
   const seasonal = useList(`/api/anime/seasonal`);
   const movies = useList(`/api/anime/movies`);
+  const top = useList(`/api/anime/trending?filter=score`);
+  const genre = useList(`/api/anime/genre?genre=${encodeURIComponent(selectedGenre)}`, [selectedGenre]);
   const searchResult = useAnimeSearch(searchQuery, isDub);
 
   const getListForTab = () => {
@@ -718,6 +853,8 @@ export function AnimePage() {
       case "airing": return airing;
       case "seasonal": return seasonal;
       case "movies": return movies;
+      case "top": return top;
+      case "genre": return genre;
       case "search": return searchResult;
       default: return trending;
     }
@@ -725,23 +862,49 @@ export function AnimePage() {
 
   const list = getListForTab();
 
-  const handleSelectAnime = (a: AnimeMedia) => setSelectedAnime(a);
+  const handleSelectAnime = (a: AnimeMedia, seasons: SeasonEntry[] = []) => {
+    setSelectedAnime(a);
+    setSelectedSeasons(seasons);
+  };
+
+  const handleHistorySelect = (entry: HistoryEntry) => {
+    const a: AnimeMedia = {
+      id: entry.animeId, malId: entry.malId, title: entry.title,
+      titleEn: null, titleJp: null, image: entry.image, cover: entry.image,
+      rating: null, episodes: null, status: null, genres: [], season: null,
+      year: null, format: null, description: null, studios: [], relations: [],
+    };
+    setSelectedAnime(a);
+    setSelectedSeasons([]);
+  };
 
   const handlePlay = (anime: AnimeMedia, ep: EpItem, episodes: EpItem[]) => {
     setPlayingEp({ ep, anime, episodes });
     setSelectedAnime(null);
+    saveHistory({ animeId: anime.id, malId: anime.malId, title: anime.title, image: anime.image, episodeNum: ep.num });
+    setHistoryTick(t => t + 1);
   };
 
   const handlePrev = () => {
     if (!playingEp) return;
     const idx = playingEp.episodes.findIndex(e => e.id === playingEp.ep.id);
-    if (idx > 0) setPlayingEp({ ...playingEp, ep: playingEp.episodes[idx - 1] });
+    if (idx > 0) {
+      const ep = playingEp.episodes[idx - 1];
+      setPlayingEp({ ...playingEp, ep });
+      saveHistory({ animeId: playingEp.anime.id, malId: playingEp.anime.malId, title: playingEp.anime.title, image: playingEp.anime.image, episodeNum: ep.num });
+      setHistoryTick(t => t + 1);
+    }
   };
 
   const handleNext = () => {
     if (!playingEp) return;
     const idx = playingEp.episodes.findIndex(e => e.id === playingEp.ep.id);
-    if (idx < playingEp.episodes.length - 1) setPlayingEp({ ...playingEp, ep: playingEp.episodes[idx + 1] });
+    if (idx < playingEp.episodes.length - 1) {
+      const ep = playingEp.episodes[idx + 1];
+      setPlayingEp({ ...playingEp, ep });
+      saveHistory({ animeId: playingEp.anime.id, malId: playingEp.anime.malId, title: playingEp.anime.title, image: playingEp.anime.image, episodeNum: ep.num });
+      setHistoryTick(t => t + 1);
+    }
   };
 
   return (
@@ -799,11 +962,38 @@ export function AnimePage() {
               />
             </div>
           )}
+
+          {/* Genre filter pills */}
+          {tab === "genre" && (
+            <div className="mt-3 flex gap-2 flex-wrap">
+              {GENRES.map(g => (
+                <button
+                  key={g.value + g.label}
+                  onClick={() => setSelectedGenre(g.value)}
+                  className={cn(
+                    "px-3 py-1 rounded-full text-xs font-medium transition-all border",
+                    selectedGenre === g.value
+                      ? "bg-primary border-primary text-white shadow shadow-primary/30"
+                      : "bg-white/5 border-white/15 text-white/60 hover:bg-white/10 hover:text-white"
+                  )}
+                >
+                  {g.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
       {/* Content */}
       <div className="max-w-7xl mx-auto px-4 py-6">
+        {/* Continue Watching */}
+        <ContinueWatching
+          key={historyTick}
+          onSelect={handleHistorySelect}
+          onClear={() => setHistoryTick(t => t + 1)}
+        />
+
         <AnimeGrid
           data={list.data as AnimeMedia[]}
           loading={list.loading}
@@ -822,7 +1012,8 @@ export function AnimePage() {
             isDub={isDub}
             onBack={() => setSelectedAnime(null)}
             onPlay={(ep, episodes) => handlePlay(selectedAnime, ep, episodes)}
-            onSelectAnime={a => setSelectedAnime(a)}
+            onSelectAnime={(a, seasons) => handleSelectAnime(a, seasons)}
+            knownSeasons={selectedSeasons}
           />
         )}
       </AnimatePresence>

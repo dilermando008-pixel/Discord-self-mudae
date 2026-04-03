@@ -266,6 +266,29 @@ router.get("/anime/info/:id", async (req, res) => {
   }
 });
 
+router.get("/anime/genre", async (req, res) => {
+  const user = await getSessionUser(req);
+  if (!user) return res.status(401).json({ error: "Unauthorized" });
+
+  const { genre = "Action", sort = "POPULARITY_DESC", page = "1" } = req.query as any;
+  try {
+    const data = await anilistQuery(
+      `query ($genre: String, $sort: [MediaSort], $page: Int, $isAdult: Boolean) {
+        Page(page: $page, perPage: 50) {
+          media(type: ANIME, genre_in: [$genre], sort: $sort, isAdult: $isAdult) {
+            ${mediaFragment()}
+          }
+        }
+      }`,
+      { genre, sort: [sort, "POPULARITY_DESC"], page: parseInt(page), isAdult: false }
+    );
+    const results = (data?.Page?.media ?? []).map(mapMedia);
+    return res.json({ data: results });
+  } catch (e: any) {
+    return res.status(500).json({ error: e.message });
+  }
+});
+
 router.get("/anime/video-proxy", async (req, res) => {
   const { token } = req.query as any;
   if (token) req.headers["authorization"] = `Bearer ${token}`;
