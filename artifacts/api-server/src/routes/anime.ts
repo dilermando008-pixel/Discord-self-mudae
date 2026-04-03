@@ -5,7 +5,7 @@ const router = Router();
 
 const JIKAN = "https://api.jikan.moe/v4";
 const ANILIST = "https://graphql.anilist.co";
-const GOGOANIME_BASE = "https://anitaku.pe";
+const ALLANIME = "https://api.allanime.day/api";
 
 async function anilistQuery(query: string, variables: any = {}): Promise<any> {
   const res = await fetch(ANILIST, {
@@ -81,55 +81,49 @@ function mapMedia(m: any) {
   };
 }
 
-async function searchGogoanime(title: string, dub = false): Promise<string | null> {
+async function allAnimeQuery(gql: string): Promise<any> {
+  const res = await fetch(ALLANIME, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Referer": "https://allanime.day" },
+    body: JSON.stringify({ query: gql }),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!res.ok) throw new Error("AllAnime error");
+  return res.json();
+}
+
+async function findAllAnimeId(malId: number | null, title: string): Promise<string | null> {
   try {
-    const query = dub ? `${title} dub` : title;
-    const url = `${GOGOANIME_BASE}/search.html?keyword=${encodeURIComponent(query)}`;
-    const html = await fetch(url, {
-      headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
-      signal: AbortSignal.timeout(8000),
-    }).then((r) => (r.ok ? r.text() : ""));
-    const match = html.match(/href="\/category\/([^"]+)"/);
-    return match ? match[1] : null;
+    const data = await allAnimeQuery(
+      `{ shows(search: {query: ${JSON.stringify(title)}, allowAdult: false}, limit: 10, page: 1) { edges { _id name malId } } }`
+    );
+    const edges = data?.data?.shows?.edges ?? [];
+    if (malId) {
+      const match = edges.find((e: any) => e.malId === String(malId));
+      if (match) return match._id;
+    }
+    return edges[0]?._id ?? null;
   } catch {
     return null;
   }
 }
 
-async function getEpisodeList(slug: string): Promise<{ id: string; num: number }[]> {
+async function getAllAnimeSources(showId: string, ep: string, dub: boolean): Promise<{ url: string; name: string }[]> {
   try {
-    const url = `${GOGOANIME_BASE}/category/${slug}`;
-    const html = await fetch(url, {
-      headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
-      signal: AbortSignal.timeout(8000),
-    }).then((r) => (r.ok ? r.text() : ""));
-    const movieId = html.match(/value="(\d+)" id="movie_id"/)?.[1];
-    const epEnd = html.match(/ep_end = "(\d+)"/)?.[1];
-    if (!movieId || !epEnd) return [];
-    const total = parseInt(epEnd);
-    return Array.from({ length: total }, (_, i) => ({
-      id: `${slug}-episode-${i + 1}`,
-      num: i + 1,
-    }));
+    const tl = dub ? "dub" : "sub";
+    const data = await allAnimeQuery(
+      `{ episode(showId: ${JSON.stringify(showId)}, episodeString: ${JSON.stringify(ep)}, translationType: ${tl}) { sourceUrls } }`
+    );
+    const sourceUrls: any[] = data?.data?.episode?.sourceUrls ?? [];
+    return sourceUrls
+      .filter((s: any) => s.type === "iframe" && s.sourceUrl && !s.sourceUrl.startsWith("--"))
+      .sort((a: any, b: any) => (b.priority ?? 0) - (a.priority ?? 0))
+      .map((s: any) => ({
+        url: s.sourceUrl.startsWith("//") ? `https:${s.sourceUrl}` : s.sourceUrl,
+        name: s.sourceName ?? "Server",
+      }));
   } catch {
     return [];
-  }
-}
-
-async function getEpisodeEmbed(episodeId: string): Promise<string | null> {
-  try {
-    const url = `${GOGOANIME_BASE}/${episodeId}`;
-    const html = await fetch(url, {
-      headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" },
-      signal: AbortSignal.timeout(8000),
-    }).then((r) => (r.ok ? r.text() : ""));
-    const embedMatch = html.match(/class="play-video"[^>]*>\s*<iframe[^>]+src="([^"]+)"/);
-    if (embedMatch) return embedMatch[1].startsWith("//") ? `https:${embedMatch[1]}` : embedMatch[1];
-    const linkMatch = html.match(/data-video="([^"]+)"/);
-    if (linkMatch) return linkMatch[1].startsWith("//") ? `https:${linkMatch[1]}` : linkMatch[1];
-    return null;
-  } catch {
-    return null;
   }
 }
 
@@ -142,7 +136,7 @@ router.get("/anime/search", async (req, res) => {
   try {
     const data = await anilistQuery(
       `query ($search: String, $isAdult: Boolean) {
-        Page(page: 1, perPage: 24) {
+        Page(page: 1, perPage: 50) {
           media(type: ANIME, search: $search, isAdult: $isAdult, sort: SEARCH_MATCH) {
             ${mediaFragment()}
           }
@@ -167,14 +161,14 @@ router.get("/anime/trending", async (req, res) => {
   try {
     const query = filterByAiring
       ? `query ($sort: [MediaSort], $isAdult: Boolean) {
-          Page(page: 1, perPage: 24) {
+          Page(page: 1, perPage: 50) {
             media(type: ANIME, sort: $sort, status: RELEASING, isAdult: $isAdult) {
               ${mediaFragment()}
             }
           }
         }`
       : `query ($sort: [MediaSort], $isAdult: Boolean) {
-          Page(page: 1, perPage: 24) {
+          Page(page: 1, perPage: 50) {
             media(type: ANIME, sort: $sort, isAdult: $isAdult) {
               ${mediaFragment()}
             }
@@ -199,7 +193,7 @@ router.get("/anime/seasonal", async (req, res) => {
   try {
     const data = await anilistQuery(
       `query ($season: MediaSeason, $year: Int, $isAdult: Boolean) {
-        Page(page: 1, perPage: 24) {
+        Page(page: 1, perPage: 50) {
           media(type: ANIME, season: $season, seasonYear: $year, isAdult: $isAdult, sort: POPULARITY_DESC) {
             ${mediaFragment()}
           }
@@ -240,36 +234,27 @@ router.get("/anime/info/:id", async (req, res) => {
       image: e.node.image?.medium,
     })) ?? [];
 
-    const title = mapped.titleEn ?? mapped.title;
-    const slug = await searchGogoanime(title, isDub);
-    let gogoanimeEpisodes: { id: string; num: number }[] = [];
-    if (slug) {
-      gogoanimeEpisodes = await getEpisodeList(slug);
-    }
-    const epCount = mapped.episodes ?? gogoanimeEpisodes.length;
-    const episodes = gogoanimeEpisodes.length > 0
-      ? gogoanimeEpisodes
-      : Array.from({ length: epCount }, (_, i) => ({ id: `${slug ?? "ep"}-episode-${i + 1}`, num: i + 1 }));
-
-    return res.json({ ...mapped, characters: chars, gogoEpisodes: episodes, gogoanimeSlug: slug });
+    return res.json({ ...mapped, characters: chars });
   } catch (e: any) {
     return res.status(500).json({ error: e.message });
   }
 });
 
-router.get("/anime/watch", async (req, res) => {
+router.get("/anime/stream", async (req, res) => {
   const user = await getSessionUser(req);
   if (!user) return res.status(401).json({ error: "Unauthorized" });
 
-  const { episodeId } = req.query as any;
-  if (!episodeId) return res.status(400).json({ error: "episodeId required" });
+  const { malId, title, ep = "1", dub = "false" } = req.query as any;
+  if (!title) return res.status(400).json({ error: "title required" });
+  const isDub = dub === "true";
 
   try {
-    const embedUrl = await getEpisodeEmbed(episodeId);
-    if (!embedUrl) return res.status(404).json({ error: "Episode not found", episodeId });
-    return res.json({ embedUrl, episodeId, sources: [], headers: {} });
+    const showId = await findAllAnimeId(malId ? parseInt(malId) : null, title);
+    if (!showId) return res.json({ sources: [], error: "Anime não encontrado no AllAnime" });
+    const sources = await getAllAnimeSources(showId, String(ep), isDub);
+    return res.json({ sources, showId });
   } catch (e: any) {
-    return res.status(500).json({ error: e.message });
+    return res.status(500).json({ error: e.message, sources: [] });
   }
 });
 
@@ -297,7 +282,7 @@ router.get("/anime/movies", async (req, res) => {
   try {
     const data = await anilistQuery(
       `query ($page: Int, $isAdult: Boolean) {
-        Page(page: $page, perPage: 24) {
+        Page(page: $page, perPage: 50) {
           media(type: ANIME, format: MOVIE, sort: POPULARITY_DESC, isAdult: $isAdult) {
             ${mediaFragment()}
           }
@@ -320,7 +305,7 @@ router.get("/anime/genres", async (req, res) => {
   try {
     const data = await anilistQuery(
       `query ($genre: String, $page: Int, $isAdult: Boolean) {
-        Page(page: $page, perPage: 24) {
+        Page(page: $page, perPage: 50) {
           media(type: ANIME, genre: $genre, sort: POPULARITY_DESC, isAdult: $isAdult) {
             ${mediaFragment()}
           }

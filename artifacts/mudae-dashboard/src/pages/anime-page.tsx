@@ -103,9 +103,20 @@ function useAnimeInfo(id: string | null, dub: boolean) {
   return { data, loading, error };
 }
 
-function buildEmbedUrl(malId: number | null, episodeNum: number): string | null {
-  if (!malId) return null;
-  return `https://www.2embed.cc/embed/animeid?id=${malId}&episode=${episodeNum}`;
+interface StreamSource { url: string; name: string }
+
+function useStreamSources(malId: number | null, title: string, ep: number, dub: boolean) {
+  const [sources, setSources] = useState<StreamSource[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    setLoading(true); setSources([]); setError(null);
+    apiFetch(`/api/anime/stream?malId=${malId ?? ""}&title=${encodeURIComponent(title)}&ep=${ep}&dub=${dub}`)
+      .then(d => setSources(d.sources ?? []))
+      .catch(e => setError(e.message))
+      .finally(() => setLoading(false));
+  }, [malId, title, ep, dub]);
+  return { sources, loading, error };
 }
 
 // ─── AnimeCard ────────────────────────────────────────────────────────────────
@@ -166,7 +177,7 @@ function AnimeCard({ anime, onSelect, isDub }: { anime: AnimeMedia; onSelect: (a
 // ─── EmbedPlayer ──────────────────────────────────────────────────────────────
 
 function EmbedPlayer({
-  malId, episodeNum, episodeTitle, animeTitle, onClose, onPrev, onNext, hasPrev, hasNext,
+  malId, episodeNum, episodeTitle, animeTitle, isDub, onClose, onPrev, onNext, hasPrev, hasNext,
 }: {
   malId: number | null;
   episodeNum: number;
@@ -177,16 +188,18 @@ function EmbedPlayer({
   onNext?: () => void;
   hasPrev?: boolean;
   hasNext?: boolean;
+  isDub?: boolean;
 }) {
-  const embedUrl = buildEmbedUrl(malId, episodeNum);
-  const loading = false;
-  const error = !embedUrl ? "MAL ID não disponível para este anime." : null;
+  const { sources, loading, error } = useStreamSources(malId, animeTitle, episodeNum, isDub ?? false);
+  const [srcIdx, setSrcIdx] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
-  const iframeRef = useRef<HTMLIFrameElement>(null);
 
-  const directUrl = malId
-    ? `https://www.2embed.cc/embed/animeid?id=${malId}&episode=${episodeNum}`
+  useEffect(() => { setSrcIdx(0); }, [sources]);
+
+  const activeUrl = sources[srcIdx]?.url ?? null;
+  const malUrl = malId
+    ? `https://myanimelist.net/anime/${malId}`
     : `https://myanimelist.net/anime/search.php?q=${encodeURIComponent(animeTitle)}`;
 
   const toggleFs = useCallback(() => {
@@ -213,7 +226,7 @@ function EmbedPlayer({
       exit={{ opacity: 0 }}
     >
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 bg-black/90 border-b border-white/10 shrink-0">
+      <div className="flex items-center justify-between px-4 py-3 bg-black/90 border-b border-white/10 shrink-0 flex-wrap gap-2">
         <div className="flex items-center gap-3">
           <button onClick={onClose} className="text-white/70 hover:text-white transition-colors p-1">
             <X className="w-5 h-5" />
@@ -223,6 +236,25 @@ function EmbedPlayer({
             <p className="text-white/50 text-xs">{episodeTitle}</p>
           </div>
         </div>
+
+        {/* Server selector */}
+        {sources.length > 1 && (
+          <div className="flex items-center gap-1 flex-wrap">
+            {sources.map((s, i) => (
+              <button
+                key={i}
+                onClick={() => setSrcIdx(i)}
+                className={cn(
+                  "px-2 py-0.5 rounded text-xs font-medium transition-colors",
+                  i === srcIdx ? "bg-primary text-white" : "bg-white/10 text-white/60 hover:bg-white/20"
+                )}
+              >
+                {s.name}
+              </button>
+            ))}
+          </div>
+        )}
+
         <div className="flex items-center gap-2">
           {hasPrev && (
             <button onClick={onPrev} className="text-white/70 hover:text-white transition-colors p-1 hover:bg-white/10 rounded">
@@ -234,13 +266,8 @@ function EmbedPlayer({
               <ChevronRight className="w-5 h-5" />
             </button>
           )}
-          <a
-            href={directUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-white/70 hover:text-white transition-colors p-1 hover:bg-white/10 rounded"
-            title="Abrir no site"
-          >
+          <a href={malUrl} target="_blank" rel="noopener noreferrer"
+            className="text-white/70 hover:text-white transition-colors p-1 hover:bg-white/10 rounded" title="MAL">
             <ExternalLink className="w-4 h-4" />
           </a>
           <button onClick={toggleFs} className="text-white/70 hover:text-white transition-colors p-1 hover:bg-white/10 rounded">
@@ -255,58 +282,37 @@ function EmbedPlayer({
           <div className="absolute inset-0 flex items-center justify-center">
             <div className="text-center">
               <Loader2 className="w-10 h-10 text-primary animate-spin mx-auto mb-3" />
-              <p className="text-white/60 text-sm">Carregando episódio...</p>
+              <p className="text-white/60 text-sm">Buscando fontes de streaming...</p>
             </div>
           </div>
         )}
 
-        {error && !loading && (
+        {!loading && (error || sources.length === 0) && (
           <div className="absolute inset-0 flex items-center justify-center">
             <div className="text-center max-w-sm">
               <AlertCircle className="w-10 h-10 text-destructive mx-auto mb-3" />
-              <p className="text-white/80 font-medium mb-2">Não foi possível carregar o player embutido</p>
-              <p className="text-white/50 text-sm mb-4">O episódio pode estar disponível no site diretamente.</p>
-              <a
-                href={directUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-lg text-sm transition-colors"
-              >
+              <p className="text-white/80 font-medium mb-2">Episódio não disponível</p>
+              <p className="text-white/50 text-sm mb-4">
+                {error ?? "Nenhuma fonte encontrada. Tente outro episódio ou anime."}
+              </p>
+              <a href={malUrl} target="_blank" rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-lg text-sm transition-colors">
                 <ExternalLink className="w-4 h-4" />
-                Assistir no site
+                Ver no MyAnimeList
               </a>
             </div>
           </div>
         )}
 
-        {embedUrl && !loading && (
+        {activeUrl && !loading && (
           <iframe
-            ref={iframeRef}
-            src={embedUrl}
+            key={activeUrl}
+            src={activeUrl}
             className="w-full h-full border-0"
             allowFullScreen
             allow="fullscreen; autoplay; encrypted-media; picture-in-picture"
             title={`${animeTitle} - ${episodeTitle}`}
           />
-        )}
-
-        {!embedUrl && !loading && !error && (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <div className="text-center max-w-sm">
-              <ExternalLink className="w-10 h-10 text-primary mx-auto mb-3" />
-              <p className="text-white/80 font-medium mb-2">Player externo</p>
-              <p className="text-white/50 text-sm mb-4">Este episódio pode ser assistido diretamente no site.</p>
-              <a
-                href={directUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-lg text-sm transition-colors"
-              >
-                <ExternalLink className="w-4 h-4" />
-                Assistir no site
-              </a>
-            </div>
-          </div>
         )}
       </div>
     </motion.div>
@@ -316,12 +322,13 @@ function EmbedPlayer({
 // ─── AnimeDetail ──────────────────────────────────────────────────────────────
 
 function AnimeDetail({
-  anime, isDub, onBack, onPlay,
+  anime, isDub, onBack, onPlay, onSelectAnime,
 }: {
   anime: AnimeMedia;
   isDub: boolean;
   onBack: () => void;
   onPlay: (ep: EpItem, episodes: EpItem[]) => void;
+  onSelectAnime?: (a: AnimeMedia) => void;
 }) {
   const { data: detail, loading, error } = useAnimeInfo(anime.id, isDub);
   const epCount = detail?.episodes ?? anime.episodes ?? 0;
@@ -433,6 +440,46 @@ function AnimeDetail({
             )}
           </div>
         </div>
+
+        {/* Seasons / Related series */}
+        {(() => {
+          const seasons = (displayed.relations ?? []).filter(r =>
+            ["SEQUEL", "PREQUEL", "PARENT", "ALTERNATIVE_VERSION"].includes(r.type) &&
+            ["TV", "TV_SHORT", "ONA"].includes(r.mediaType ?? "")
+          );
+          if (!seasons.length) return null;
+          return (
+            <div className="mb-8">
+              <h2 className="text-lg font-bold text-white mb-3 flex items-center gap-2">
+                <Layers className="w-5 h-5 text-primary" />
+                Outras temporadas
+              </h2>
+              <div className="flex gap-3 overflow-x-auto pb-2">
+                {/* Current anime */}
+                <div className="shrink-0 w-24 cursor-default opacity-100 ring-2 ring-primary ring-offset-2 ring-offset-black rounded-xl">
+                  <img src={displayed.image} alt={displayed.title} className="w-full aspect-[2/3] object-cover rounded-xl" />
+                  <p className="text-white/80 text-[0.6rem] text-center mt-1 line-clamp-2 font-medium">{displayed.title}</p>
+                </div>
+                {seasons.map(r => (
+                  <button
+                    key={r.id}
+                    onClick={() => onSelectAnime?.({
+                      id: r.id, malId: null, title: r.title ?? "", titleEn: null, titleJp: null,
+                      image: r.image ?? "", cover: r.image ?? "", rating: null, episodes: null,
+                      status: null, genres: [], season: null, year: null, format: r.mediaType ?? null,
+                      description: null, studios: [], relations: [],
+                    })}
+                    className="shrink-0 w-24 group opacity-70 hover:opacity-100 transition-opacity"
+                  >
+                    <img src={r.image} alt={r.title} className="w-full aspect-[2/3] object-cover rounded-xl group-hover:ring-2 group-hover:ring-primary" />
+                    <p className="text-white/60 text-[0.6rem] text-center mt-1 line-clamp-2">{r.title}</p>
+                    <p className="text-primary/70 text-[0.55rem] text-center">{r.type}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Episodes */}
         {loading && episodes.length === 0 ? (
@@ -710,6 +757,7 @@ export function AnimePage() {
             isDub={isDub}
             onBack={() => setSelectedAnime(null)}
             onPlay={(ep, episodes) => handlePlay(selectedAnime, ep, episodes)}
+            onSelectAnime={a => setSelectedAnime(a)}
           />
         )}
       </AnimatePresence>
@@ -723,6 +771,7 @@ export function AnimePage() {
             episodeNum={playingEp.ep.num}
             episodeTitle={`Episódio ${playingEp.ep.num}`}
             animeTitle={playingEp.anime.title}
+            isDub={isDub}
             onClose={() => setPlayingEp(null)}
             onPrev={handlePrev}
             onNext={handleNext}
