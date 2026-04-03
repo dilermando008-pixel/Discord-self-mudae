@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Search, Play, Maximize, Minimize, X,
+  Search, Play, X,
   Star, Tv, Film, Loader2, AlertCircle, Clock, ChevronLeft,
-  ChevronRight, PlayCircle, BookOpen, Mic2, Type, ExternalLink,
-  Calendar, Layers, Info, Volume2, VolumeX, RefreshCw,
+  ChevronRight, PlayCircle, BookOpen, ExternalLink,
+  Calendar, Layers,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -131,20 +131,22 @@ function useAnimeInfo(id: string | null, dub: boolean) {
   return { data, loading, error };
 }
 
-interface StreamSource { url: string; name: string; proxy?: boolean }
+// ─── PT-BR helpers ────────────────────────────────────────────────────────────
 
-function useStreamSources(malId: number | null, title: string, ep: number, dub: boolean) {
-  const [sources, setSources] = useState<StreamSource[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    setLoading(true); setSources([]); setError(null);
-    apiFetch(`/api/anime/stream?malId=${malId ?? ""}&title=${encodeURIComponent(title)}&ep=${ep}&dub=${dub}`)
-      .then(d => setSources(d.sources ?? []))
-      .catch(e => setError(e.message))
-      .finally(() => setLoading(false));
-  }, [malId, title, ep, dub]);
-  return { sources, loading, error };
+function toAnimeFireSlug(title: string): string {
+  return title
+    .toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\w\s-]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+function animeFireEpUrl(title: string, ep: number): string {
+  return `https://animefire.plus/animes/${toAnimeFireSlug(title)}-dublado/${ep}`;
+}
+function animeFireSearchUrl(title: string): string {
+  return `https://animefire.plus/pesquisar/${toAnimeFireSlug(title)}`;
 }
 
 // ─── AnimeCard ────────────────────────────────────────────────────────────────
@@ -172,8 +174,7 @@ function AnimeCard({ anime, onSelect, isDub }: { anime: AnimeMedia; onSelect: (a
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/10 to-transparent" />
         <div className="absolute top-2 left-2 flex gap-1 flex-wrap">
-          {isDub && <Badge className="text-[0.6rem] bg-blue-600/90 text-white border-0 px-1.5 py-0.5">DUB</Badge>}
-          <Badge className="text-[0.6rem] bg-purple-600/90 text-white border-0 px-1.5 py-0.5">SUB</Badge>
+          <Badge className="text-[0.6rem] bg-green-700/90 text-white border-0 px-1.5 py-0.5">🇧🇷 PT-BR</Badge>
         </div>
         {anime.rating != null && (
           <div className="absolute top-2 right-2 flex items-center gap-0.5 bg-black/70 rounded px-1.5 py-0.5">
@@ -197,180 +198,6 @@ function AnimeCard({ anime, onSelect, isDub }: { anime: AnimeMedia; onSelect: (a
             <Play className="w-6 h-6 text-white fill-white" />
           </div>
         </div>
-      </div>
-    </motion.div>
-  );
-}
-
-// ─── EmbedPlayer ──────────────────────────────────────────────────────────────
-
-function EmbedPlayer({
-  malId, episodeNum, episodeTitle, animeTitle, isDub, onClose, onPrev, onNext, hasPrev, hasNext,
-}: {
-  malId: number | null;
-  episodeNum: number;
-  episodeTitle: string;
-  animeTitle: string;
-  onClose: () => void;
-  onPrev?: () => void;
-  onNext?: () => void;
-  hasPrev?: boolean;
-  hasNext?: boolean;
-  isDub?: boolean;
-}) {
-  const { sources, loading, error } = useStreamSources(malId, animeTitle, episodeNum, isDub ?? false);
-  const [srcIdx, setSrcIdx] = useState(0);
-  const [fullscreen, setFullscreen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => { setSrcIdx(0); }, [sources]);
-
-  const activeSource = sources[srcIdx] ?? null;
-  const token = localStorage.getItem("mudae_token") ?? "";
-  const activeUrl = activeSource
-    ? activeSource.proxy
-      ? `${BASE}api/anime/video-proxy?token=${encodeURIComponent(token)}&url=${encodeURIComponent(activeSource.url)}`
-      : activeSource.url
-    : null;
-  const malUrl = malId
-    ? `https://myanimelist.net/anime/${malId}`
-    : `https://myanimelist.net/anime/search.php?q=${encodeURIComponent(animeTitle)}`;
-
-  const toggleFs = useCallback(() => {
-    if (!document.fullscreenElement) {
-      containerRef.current?.requestFullscreen();
-      setFullscreen(true);
-    } else {
-      document.exitFullscreen();
-      setFullscreen(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    const handler = () => setFullscreen(!!document.fullscreenElement);
-    document.addEventListener("fullscreenchange", handler);
-    return () => document.removeEventListener("fullscreenchange", handler);
-  }, []);
-
-  return (
-    <motion.div
-      className="fixed inset-0 z-[60] bg-black flex flex-col"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-    >
-      {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 bg-black/90 border-b border-white/10 shrink-0 flex-wrap gap-2">
-        <div className="flex items-center gap-3">
-          <button onClick={onClose} className="text-white/70 hover:text-white transition-colors p-1">
-            <X className="w-5 h-5" />
-          </button>
-          <div>
-            <p className="text-white font-semibold text-sm line-clamp-1">{animeTitle}</p>
-            <p className="text-white/50 text-xs">{episodeTitle}</p>
-          </div>
-        </div>
-
-        {/* Server selector */}
-        {sources.length > 1 && (
-          <div className="flex items-center gap-1 flex-wrap">
-            {sources.map((s, i) => (
-              <button
-                key={i}
-                onClick={() => setSrcIdx(i)}
-                className={cn(
-                  "px-2 py-0.5 rounded text-xs font-medium transition-colors",
-                  i === srcIdx ? "bg-primary text-white" : "bg-white/10 text-white/60 hover:bg-white/20"
-                )}
-              >
-                {s.name}
-              </button>
-            ))}
-          </div>
-        )}
-
-        <div className="flex items-center gap-2">
-          {hasPrev && (
-            <button onClick={onPrev} className="text-white/70 hover:text-white transition-colors p-1 hover:bg-white/10 rounded">
-              <ChevronLeft className="w-5 h-5" />
-            </button>
-          )}
-          {hasNext && (
-            <button onClick={onNext} className="text-white/70 hover:text-white transition-colors p-1 hover:bg-white/10 rounded">
-              <ChevronRight className="w-5 h-5" />
-            </button>
-          )}
-          {/* PT-BR dub button — opens AnimeFire in browser (server-side blocked by Cloudflare) */}
-          <a
-            href={`https://animefire.plus/pesquisar/${encodeURIComponent(animeTitle.toLowerCase().replace(/\s+/g, "-"))}/1`}
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Assistir dublado PT-BR no AnimeFire"
-            className="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold bg-green-700/30 border border-green-600/40 text-green-400 hover:bg-green-700/50 hover:text-green-300 transition-colors"
-          >
-            🇧🇷 PT-BR
-          </a>
-          <a href={malUrl} target="_blank" rel="noopener noreferrer"
-            className="text-white/70 hover:text-white transition-colors p-1 hover:bg-white/10 rounded" title="MAL">
-            <ExternalLink className="w-4 h-4" />
-          </a>
-          <button onClick={toggleFs} className="text-white/70 hover:text-white transition-colors p-1 hover:bg-white/10 rounded">
-            {fullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
-          </button>
-        </div>
-      </div>
-
-      {/* Player area */}
-      <div ref={containerRef} className="flex-1 relative bg-black">
-        {loading && (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <div className="text-center">
-              <Loader2 className="w-10 h-10 text-primary animate-spin mx-auto mb-3" />
-              <p className="text-white/60 text-sm">Buscando fontes de streaming...</p>
-            </div>
-          </div>
-        )}
-
-        {!loading && (error || sources.length === 0) && (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <div className="text-center max-w-sm">
-              <AlertCircle className="w-10 h-10 text-destructive mx-auto mb-3" />
-              <p className="text-white/80 font-medium mb-2">Episódio não disponível</p>
-              <p className="text-white/50 text-sm mb-4">
-                {error ?? "Nenhuma fonte encontrada. Tente outro episódio ou anime."}
-              </p>
-              <a href={malUrl} target="_blank" rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-lg text-sm transition-colors">
-                <ExternalLink className="w-4 h-4" />
-                Ver no MyAnimeList
-              </a>
-            </div>
-          </div>
-        )}
-
-        {activeUrl && !loading && (
-          activeSource?.proxy ? (
-            <video
-              key={activeUrl}
-              src={activeUrl}
-              className="w-full h-full"
-              controls
-              autoPlay
-              playsInline
-              preload="metadata"
-              controlsList="nodownload"
-            />
-          ) : (
-            <iframe
-              key={activeUrl}
-              src={activeUrl}
-              className="w-full h-full border-0"
-              allowFullScreen
-              allow="fullscreen; autoplay; encrypted-media; picture-in-picture"
-              title={`${animeTitle} - ${episodeTitle}`}
-            />
-          )
-        )}
       </div>
     </motion.div>
   );
@@ -610,11 +437,9 @@ function AnimeDetail({
               <h2 className="text-lg font-bold text-white">
                 Episódios <span className="text-white/40 text-sm font-normal">({episodes.length} total)</span>
               </h2>
-              {isDub && (
-                <Badge className="bg-blue-600/80 text-white border-0">
-                  <Mic2 className="w-3 h-3 mr-1" /> DUB
-                </Badge>
-              )}
+              <Badge className="bg-green-700/80 text-white border-0 text-xs">
+                🇧🇷 Dublado PT-BR
+              </Badge>
             </div>
 
             {/* Page selector */}
@@ -654,16 +479,15 @@ function AnimeDetail({
         ) : !loading ? (
           <div className="text-center py-12">
             <BookOpen className="w-10 h-10 text-white/20 mx-auto mb-3" />
-            <p className="text-white/40 text-sm">Episódios não encontrados no player embutido.</p>
-            <p className="text-white/30 text-xs mt-1">Tente procurar no site diretamente.</p>
+            <p className="text-white/40 text-sm">Episódios não listados.</p>
+            <p className="text-white/30 text-xs mt-1">Busque diretamente no AnimeFire para assistir em PT-BR.</p>
             <a
-              href={`https://myanimelist.net/anime/${anime.malId ?? `search.php?q=${encodeURIComponent(anime.titleEn ?? anime.title)}`}`}
+              href={animeFireSearchUrl(anime.title)}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 mt-4 bg-primary/30 hover:bg-primary/50 text-white px-4 py-2 rounded-lg text-sm transition-colors"
+              className="inline-flex items-center gap-2 mt-4 bg-green-700/30 hover:bg-green-700/50 border border-green-600/40 text-green-400 hover:text-green-300 px-4 py-2 rounded-lg text-sm transition-colors"
             >
-              <ExternalLink className="w-4 h-4" />
-              Ver no MyAnimeList
+              🇧🇷 Buscar no AnimeFire
             </a>
           </div>
         ) : null}
@@ -831,11 +655,11 @@ const GENRES: { label: string; value: string }[] = [
 
 export function AnimePage() {
   const [tab, setTab] = useState<Tab>("popular");
-  const [isDub, setIsDub] = useState(true);
+  const isDub = true;
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedAnime, setSelectedAnime] = useState<AnimeMedia | null>(null);
   const [selectedSeasons, setSelectedSeasons] = useState<SeasonEntry[]>([]);
-  const [playingEp, setPlayingEp] = useState<{ ep: EpItem; anime: AnimeMedia; episodes: EpItem[] } | null>(null);
+  const [toast, setToast] = useState<{ title: string; ep: number; url: string } | null>(null);
   const [selectedGenre, setSelectedGenre] = useState("Action");
   const [historyTick, setHistoryTick] = useState(0);
 
@@ -878,33 +702,13 @@ export function AnimePage() {
     setSelectedSeasons([]);
   };
 
-  const handlePlay = (anime: AnimeMedia, ep: EpItem, episodes: EpItem[]) => {
-    setPlayingEp({ ep, anime, episodes });
-    setSelectedAnime(null);
+  const handlePlay = (anime: AnimeMedia, ep: EpItem, _episodes: EpItem[]) => {
+    const url = animeFireEpUrl(anime.title, ep.num);
+    window.open(url, "_blank", "noopener,noreferrer");
     saveHistory({ animeId: anime.id, malId: anime.malId, title: anime.title, image: anime.image, episodeNum: ep.num });
     setHistoryTick(t => t + 1);
-  };
-
-  const handlePrev = () => {
-    if (!playingEp) return;
-    const idx = playingEp.episodes.findIndex(e => e.id === playingEp.ep.id);
-    if (idx > 0) {
-      const ep = playingEp.episodes[idx - 1];
-      setPlayingEp({ ...playingEp, ep });
-      saveHistory({ animeId: playingEp.anime.id, malId: playingEp.anime.malId, title: playingEp.anime.title, image: playingEp.anime.image, episodeNum: ep.num });
-      setHistoryTick(t => t + 1);
-    }
-  };
-
-  const handleNext = () => {
-    if (!playingEp) return;
-    const idx = playingEp.episodes.findIndex(e => e.id === playingEp.ep.id);
-    if (idx < playingEp.episodes.length - 1) {
-      const ep = playingEp.episodes[idx + 1];
-      setPlayingEp({ ...playingEp, ep });
-      saveHistory({ animeId: playingEp.anime.id, malId: playingEp.anime.malId, title: playingEp.anime.title, image: playingEp.anime.image, episodeNum: ep.num });
-      setHistoryTick(t => t + 1);
-    }
+    setToast({ title: anime.title, ep: ep.num, url });
+    setTimeout(() => setToast(null), 4000);
   };
 
   return (
@@ -933,19 +737,9 @@ export function AnimePage() {
             </div>
 
             <div className="ml-auto flex items-center gap-2">
-              {/* DUB / SUB toggle */}
-              <button
-                onClick={() => setIsDub(d => !d)}
-                className={cn(
-                  "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-all",
-                  isDub
-                    ? "bg-blue-600/20 border-blue-500/50 text-blue-400"
-                    : "bg-muted border-border text-muted-foreground hover:text-foreground"
-                )}
-              >
-                {isDub ? <Mic2 className="w-3.5 h-3.5" /> : <Type className="w-3.5 h-3.5" />}
-                {isDub ? "DUB" : "SUB"}
-              </button>
+              <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border bg-green-700/20 border-green-600/40 text-green-400">
+                🇧🇷 PT-BR Dublado
+              </span>
             </div>
           </div>
 
@@ -1005,7 +799,7 @@ export function AnimePage() {
 
       {/* Detail overlay */}
       <AnimatePresence>
-        {selectedAnime && !playingEp && (
+        {selectedAnime && (
           <AnimeDetail
             key={selectedAnime.id}
             anime={selectedAnime}
@@ -1018,22 +812,33 @@ export function AnimePage() {
         )}
       </AnimatePresence>
 
-      {/* Player overlay */}
+      {/* PT-BR toast notification */}
       <AnimatePresence>
-        {playingEp && (
-          <EmbedPlayer
-            key={`${playingEp.anime.id}-${playingEp.ep.num}`}
-            malId={playingEp.anime.malId}
-            episodeNum={playingEp.ep.num}
-            episodeTitle={`Episódio ${playingEp.ep.num}`}
-            animeTitle={playingEp.anime.title}
-            isDub={isDub}
-            onClose={() => setPlayingEp(null)}
-            onPrev={handlePrev}
-            onNext={handleNext}
-            hasPrev={playingEp.episodes.findIndex(e => e.id === playingEp.ep.id) > 0}
-            hasNext={playingEp.episodes.findIndex(e => e.id === playingEp.ep.id) < playingEp.episodes.length - 1}
-          />
+        {toast && (
+          <motion.div
+            key="ptbr-toast"
+            initial={{ opacity: 0, y: 60 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 60 }}
+            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[80] flex items-center gap-3 bg-black/90 border border-green-600/50 text-white rounded-xl px-5 py-3 shadow-xl shadow-black/50 backdrop-blur"
+          >
+            <span className="text-xl">🇧🇷</span>
+            <div>
+              <p className="text-sm font-semibold text-green-400">Abrindo no AnimeFire...</p>
+              <p className="text-xs text-white/60 line-clamp-1">{toast.title} — Episódio {toast.ep}</p>
+            </div>
+            <a
+              href={toast.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ml-2 text-xs text-green-400 hover:text-green-300 underline underline-offset-2 whitespace-nowrap"
+            >
+              Abrir novamente
+            </a>
+            <button onClick={() => setToast(null)} className="ml-1 text-white/40 hover:text-white transition-colors">
+              <X className="w-4 h-4" />
+            </button>
+          </motion.div>
         )}
       </AnimatePresence>
     </div>
