@@ -68,6 +68,9 @@ router.post("/auth/login", async (req, res) => {
   if (!user || user.password !== password) {
     return res.status(401).json({ error: "Usuário ou senha incorretos" });
   }
+  if (user.enabled === false) {
+    return res.status(403).json({ error: "Conta desativada. Entre em contato com o administrador." });
+  }
   const token = signToken(user.username);
   return res.json({ success: true, message: "Login realizado com sucesso", token, username: user.username, isAdmin: user.isAdmin });
 });

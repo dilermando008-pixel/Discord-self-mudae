@@ -13,6 +13,7 @@ router.get("/users", async (req, res) => {
   const list = await db.select({
     username: usersTable.username,
     isAdmin: usersTable.isAdmin,
+    enabled: usersTable.enabled,
     createdAt: usersTable.createdAt,
   }).from(usersTable);
   return res.json({ users: list.map(u => ({ ...u, createdAt: u.createdAt.toISOString() })) });

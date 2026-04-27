@@ -785,4 +785,46 @@ router.delete("/admin/server-claim-blocks/:serverId", async (req, res) => {
   return res.json(rows);
 });
 
+// ── Rotas de Gerenciamento de Usuários (Admin only) ─────────────────────────
+
+router.patch("/admin/users/:username/is-admin", async (req, res) => {
+  const user = await getSessionUser(req);
+  if (!user) return res.status(401).json({ error: "Não autenticado" });
+  const callerRows = await db.select().from(usersTable).where(eq(usersTable.username, user.username));
+  if (!callerRows[0]?.isAdmin) return res.status(403).json({ error: "Acesso negado" });
+
+  const { username } = req.params;
+  const { isAdmin } = req.body as { isAdmin: boolean };
+
+  if (username === user.username) return res.status(400).json({ error: "Não é possível alterar sua própria permissão" });
+
+  const targetRows = await db.select().from(usersTable).where(eq(usersTable.username, username));
+  if (!targetRows[0]) return res.status(404).json({ error: "Usuário não encontrado" });
+
+  await db.update(usersTable).set({ isAdmin }).where(eq(usersTable.username, username));
+  console.log(`[Admin] ${user.username} ${isAdmin ? "concedeu" : "removeu"} permissão admin de ${username}`);
+  const allUsers = await db.select().from(usersTable);
+  return res.json({ users: allUsers.map(u => ({ username: u.username, isAdmin: u.isAdmin, enabled: u.enabled, createdAt: u.createdAt })) });
+});
+
+router.patch("/admin/users/:username/enabled", async (req, res) => {
+  const user = await getSessionUser(req);
+  if (!user) return res.status(401).json({ error: "Não autenticado" });
+  const callerRows = await db.select().from(usersTable).where(eq(usersTable.username, user.username));
+  if (!callerRows[0]?.isAdmin) return res.status(403).json({ error: "Acesso negado" });
+
+  const { username } = req.params;
+  const { enabled } = req.body as { enabled: boolean };
+
+  if (username === user.username) return res.status(400).json({ error: "Não é possível desativar sua própria conta" });
+
+  const targetRows = await db.select().from(usersTable).where(eq(usersTable.username, username));
+  if (!targetRows[0]) return res.status(404).json({ error: "Usuário não encontrado" });
+
+  await db.update(usersTable).set({ enabled }).where(eq(usersTable.username, username));
+  console.log(`[Admin] ${user.username} ${enabled ? "ativou" : "desativou"} a conta de ${username}`);
+  const allUsers = await db.select().from(usersTable);
+  return res.json({ users: allUsers.map(u => ({ username: u.username, isAdmin: u.isAdmin, enabled: u.enabled, createdAt: u.createdAt })) });
+});
+
 export default router;

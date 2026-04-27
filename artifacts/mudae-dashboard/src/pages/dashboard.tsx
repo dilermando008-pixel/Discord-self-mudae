@@ -725,6 +725,12 @@ function AccountsSection({ currentUser }: { currentUser: string }) {
   const [newIsAdmin, setNewIsAdmin] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [togglingAdmin, setTogglingAdmin] = useState<string | null>(null);
+  const [togglingEnabled, setTogglingEnabled] = useState<string | null>(null);
+
+  const apiBase = ((import.meta as any).env?.VITE_API_URL ?? "").replace(/\/$/, "");
+  const token = typeof localStorage !== "undefined" ? localStorage.getItem("mudae_token") : null;
+  const authHeaders = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
 
   const handleCreate = () => {
     setError(""); setSuccess("");
@@ -741,6 +747,36 @@ function AccountsSection({ currentUser }: { currentUser: string }) {
       }
     );
   };
+
+  const handleToggleAdmin = async (username: string, currentIsAdmin: boolean) => {
+    setTogglingAdmin(username);
+    try {
+      const r = await fetch(`${apiBase}/api/admin/users/${username}/is-admin`, {
+        method: "PATCH", headers: authHeaders,
+        body: JSON.stringify({ isAdmin: !currentIsAdmin }),
+      });
+      if (!r.ok) { const d = await r.json(); setError(d.error || "Erro ao alterar admin"); }
+      else { setSuccess(`Admin ${!currentIsAdmin ? "concedido a" : "removido de"} ${username}`); refetch(); }
+    } catch { setError("Erro de rede"); }
+    setTogglingAdmin(null);
+  };
+
+  const handleToggleEnabled = async (username: string, currentEnabled: boolean) => {
+    setTogglingEnabled(username);
+    try {
+      const r = await fetch(`${apiBase}/api/admin/users/${username}/enabled`, {
+        method: "PATCH", headers: authHeaders,
+        body: JSON.stringify({ enabled: !currentEnabled }),
+      });
+      if (!r.ok) { const d = await r.json(); setError(d.error || "Erro ao alterar status"); }
+      else { setSuccess(`Conta ${username} ${!currentEnabled ? "ativada" : "desativada"}`); refetch(); }
+    } catch { setError("Erro de rede"); }
+    setTogglingEnabled(null);
+  };
+
+  const users: Array<{ username: string; isAdmin: boolean; enabled: boolean; createdAt: string }> = usersData?.users || [];
+  const isSelf = (u: string) => u === currentUser;
+  const isProtected = (u: string) => u === "Ban";
 
   return (
     <div className="space-y-6">
@@ -786,28 +822,95 @@ function AccountsSection({ currentUser }: { currentUser: string }) {
             </div>
           ) : (
             <div className="space-y-2">
-              {(usersData?.users || []).map((u: any) => (
-                <div key={u.username} className="flex items-center justify-between p-3 rounded-lg bg-background/40 border border-border/30">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center text-primary font-bold text-sm uppercase">
+              {users.map((u) => (
+                <div
+                  key={u.username}
+                  className={cn(
+                    "flex items-center justify-between p-3 rounded-xl border transition-all duration-200",
+                    !u.enabled && !isSelf(u.username) && !isProtected(u.username)
+                      ? "bg-background/20 border-border/20 opacity-60"
+                      : "bg-background/40 border-border/30"
+                  )}
+                >
+                  {/* Avatar + info */}
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className={cn(
+                      "w-9 h-9 rounded-full border flex items-center justify-center font-bold text-sm uppercase shrink-0",
+                      u.isAdmin ? "bg-accent/10 border-accent/40 text-accent" : "bg-primary/10 border-primary/30 text-primary"
+                    )}>
                       {u.username[0]}
                     </div>
-                    <div>
-                      <p className="font-mono text-sm font-bold flex items-center gap-2">
+                    <div className="min-w-0">
+                      <p className="font-mono text-sm font-bold flex items-center gap-2 flex-wrap">
                         {u.username}
-                        {u.username === currentUser && <span className="text-[10px] text-accent uppercase tracking-widest">(você)</span>}
+                        {isSelf(u.username) && <span className="text-[10px] text-accent uppercase tracking-widest font-display">(você)</span>}
+                        {isProtected(u.username) && <span className="text-[10px] text-amber-400 uppercase tracking-widest font-display">principal</span>}
                       </p>
-                      <p className="text-[11px] text-muted-foreground flex items-center gap-1">
-                        {u.isAdmin ? <><ShieldCheck className="w-3 h-3 text-accent" /> Admin</> : <><User className="w-3 h-3" /> Usuário</>}
-                      </p>
+                      <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                        {u.isAdmin
+                          ? <span className="text-[10px] text-accent flex items-center gap-0.5"><ShieldCheck className="w-2.5 h-2.5" /> Admin</span>
+                          : <span className="text-[10px] text-muted-foreground flex items-center gap-0.5"><User className="w-2.5 h-2.5" /> Usuário</span>
+                        }
+                        <span className="text-muted-foreground/40 text-[10px]">·</span>
+                        {(u.enabled ?? true)
+                          ? <span className="text-[10px] text-emerald-400 flex items-center gap-0.5"><CircleCheck className="w-2.5 h-2.5" /> Ativo</span>
+                          : <span className="text-[10px] text-red-400 flex items-center gap-0.5"><Ban className="w-2.5 h-2.5" /> Desativado</span>
+                        }
+                      </div>
                     </div>
                   </div>
-                  {u.username !== "Ban" && u.username !== currentUser && (
-                    <Button variant="outline" size="sm" className="h-7 text-destructive border-destructive/30 hover:bg-destructive/10"
-                      onClick={() => deleteUser({ username: u.username }, { onSuccess: () => refetch() })} disabled={isDeleting}>
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </Button>
-                  )}
+
+                  {/* Controls */}
+                  <div className="flex items-center gap-3 shrink-0 ml-3">
+                    {/* Toggle Admin */}
+                    {!isSelf(u.username) && !isProtected(u.username) && (
+                      <div className="flex flex-col items-center gap-0.5">
+                        <span className="text-[9px] uppercase tracking-widest text-muted-foreground font-display">Admin</span>
+                        {togglingAdmin === u.username
+                          ? <Loader2 className="w-4 h-4 animate-spin text-accent" />
+                          : <Switch
+                              checked={u.isAdmin}
+                              onCheckedChange={() => handleToggleAdmin(u.username, u.isAdmin)}
+                              className="scale-75"
+                            />
+                        }
+                      </div>
+                    )}
+
+                    {/* Toggle Enabled */}
+                    {!isSelf(u.username) && !isProtected(u.username) && (
+                      <div className="flex flex-col items-center gap-0.5">
+                        <span className="text-[9px] uppercase tracking-widest text-muted-foreground font-display">Ativo</span>
+                        {togglingEnabled === u.username
+                          ? <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
+                          : <Switch
+                              checked={u.enabled ?? true}
+                              onCheckedChange={() => handleToggleEnabled(u.username, u.enabled ?? true)}
+                              className="scale-75"
+                            />
+                        }
+                      </div>
+                    )}
+
+                    {/* Delete */}
+                    {!isSelf(u.username) && !isProtected(u.username) && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 w-7 p-0 text-destructive border-destructive/30 hover:bg-destructive/10"
+                        onClick={() => {
+                          setError(""); setSuccess("");
+                          deleteUser({ username: u.username }, {
+                            onSuccess: () => { setSuccess(`Conta '${u.username}' excluída.`); refetch(); },
+                            onError: (e: any) => setError(e?.response?.data?.error || "Erro ao excluir."),
+                          });
+                        }}
+                        disabled={isDeleting}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
