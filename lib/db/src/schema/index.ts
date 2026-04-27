@@ -57,3 +57,12 @@ export const userBotStatusTable = pgTable("user_bot_status", {
 });
 
 export type UserBotStatus = typeof userBotStatusTable.$inferSelect;
+
+export const serverClaimBlocksTable = pgTable("server_claim_blocks", {
+  serverId: text("server_id").primaryKey(),
+  label: text("label").notNull().default(""),
+  blocked: boolean("blocked").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export type ServerClaimBlock = typeof serverClaimBlocksTable.$inferSelect;

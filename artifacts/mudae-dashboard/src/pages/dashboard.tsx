@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Pickaxe, RotateCw, Zap, Heart, Settings2, Server, Cpu,
   Save, Loader2, Plus, Trash2, ChevronDown, ChevronUp,
   Clock, List, Sparkles, ShieldCheck, Shield, User, LogOut, Hash, Terminal, KeyRound, Gem, Star, Palette, CheckCircle2, Tv,
+  Ban, CircleCheck, ServerCrash, ShieldBan,
 } from "lucide-react";
 import { AnimePage } from "./anime-page";
 import { useTheme } from "@/lib/theme-context";
@@ -60,7 +61,7 @@ const BOTS: {
 export default function Dashboard() {
   const { isAuthenticated, username, isAdmin, token, logout } = useAuth();
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<"bots" | "config" | "profile" | "accounts" | "tema" | "anime">("bots");
+  const [activeTab, setActiveTab] = useState<"bots" | "config" | "profile" | "accounts" | "tema" | "anime" | "servidores">("bots");
 
   const { data: statusData, isLoading: isStatusLoading } = useGetBotStatus({
     query: { refetchInterval: 5000, enabled: isAuthenticated },
@@ -104,7 +105,7 @@ export default function Dashboard() {
 
       {/* Tabs */}
       <div className="flex gap-1 border-b border-border/40 flex-wrap">
-        {(["bots", "config", "profile", "tema", "anime", ...(isAdmin ? ["accounts"] : [])] as const).map((tab) => (
+        {(["bots", "config", "profile", "tema", "anime", ...(isAdmin ? ["accounts", "servidores"] : [])] as const).map((tab) => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab as any)}
@@ -115,7 +116,8 @@ export default function Dashboard() {
           >
             {tab === "tema" && <Palette className="w-3.5 h-3.5" />}
             {tab === "anime" && <Tv className="w-3.5 h-3.5" />}
-            {tab === "bots" ? "Bots" : tab === "config" ? "Configuração" : tab === "profile" ? "Minha Conta" : tab === "tema" ? "Tema" : tab === "anime" ? "Anime" : "Contas"}
+            {tab === "servidores" && <ShieldBan className="w-3.5 h-3.5" />}
+            {tab === "bots" ? "Bots" : tab === "config" ? "Configuração" : tab === "profile" ? "Minha Conta" : tab === "tema" ? "Tema" : tab === "anime" ? "Anime" : tab === "servidores" ? "Servidores" : "Contas"}
           </button>
         ))}
       </div>
@@ -160,6 +162,11 @@ export default function Dashboard() {
         {activeTab === "anime" && (
           <motion.div key="anime" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.3 }}>
             <AnimePage />
+          </motion.div>
+        )}
+        {activeTab === "servidores" && isAdmin && (
+          <motion.div key="servidores" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.3 }}>
+            <ServerControlSection />
           </motion.div>
         )}
       </AnimatePresence>
@@ -1050,6 +1057,306 @@ function ThemeSection() {
           <span className="text-sm text-muted-foreground font-display uppercase tracking-widest">Aplicando tema...</span>
         </div>
       )}
+    </div>
+  );
+}
+
+// ── Aba Servidores (Admin only) ─────────────────────────────────────────────
+
+interface ServerClaimBlock {
+  serverId: string;
+  label: string;
+  blocked: boolean;
+  createdAt: string;
+}
+
+function ServerControlSection() {
+  const [servers, setServers] = useState<ServerClaimBlock[]>([]);
+  const [loadingData, setLoadingData] = useState(true);
+  const [newServerId, setNewServerId] = useState("");
+  const [newLabel, setNewLabel] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const apiBase = ((import.meta as any).env?.VITE_API_URL ?? "").replace(/\/$/, "");
+  const token = typeof localStorage !== "undefined" ? localStorage.getItem("mudae_token") : null;
+  const authHeaders: HeadersInit = {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+
+  const loadServers = useCallback(async () => {
+    setLoadingData(true);
+    setError(null);
+    try {
+      const r = await fetch(`${apiBase}/api/admin/server-claim-blocks`, { headers: authHeaders });
+      if (!r.ok) {
+        const d = await r.json().catch(() => ({}));
+        throw new Error(d.error ?? `Erro ${r.status}`);
+      }
+      setServers(await r.json());
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setLoadingData(false);
+    }
+  }, [apiBase, token]);
+
+  useEffect(() => { loadServers(); }, [loadServers]);
+
+  const addServer = async () => {
+    const id = newServerId.trim();
+    if (!id) return;
+    if (!/^\d{17,20}$/.test(id)) {
+      setError("ID inválido — deve conter entre 17 e 20 dígitos numéricos.");
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      const r = await fetch(`${apiBase}/api/admin/server-claim-blocks`, {
+        method: "POST",
+        headers: authHeaders,
+        body: JSON.stringify({ serverId: id, label: newLabel.trim(), blocked: true }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error ?? "Erro ao adicionar servidor");
+      setServers(d);
+      setNewServerId("");
+      setNewLabel("");
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleBlocked = async (serverId: string, blocked: boolean) => {
+    setTogglingId(serverId);
+    setError(null);
+    setServers(prev => prev.map(s => s.serverId === serverId ? { ...s, blocked } : s));
+    try {
+      const r = await fetch(`${apiBase}/api/admin/server-claim-blocks/${serverId}`, {
+        method: "PATCH",
+        headers: authHeaders,
+        body: JSON.stringify({ blocked }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error ?? "Erro ao atualizar");
+      setServers(d);
+    } catch (e: any) {
+      setError(e.message);
+      setServers(prev => prev.map(s => s.serverId === serverId ? { ...s, blocked: !blocked } : s));
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  const deleteServer = async (serverId: string) => {
+    setDeletingId(serverId);
+    setError(null);
+    try {
+      const r = await fetch(`${apiBase}/api/admin/server-claim-blocks/${serverId}`, {
+        method: "DELETE",
+        headers: authHeaders,
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error ?? "Erro ao remover");
+      setServers(d);
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <Card className="border-red-500/20 bg-red-500/5">
+        <CardContent className="p-5">
+          <div className="flex items-start gap-4">
+            <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20">
+              <ShieldBan className="w-6 h-6 text-red-400" />
+            </div>
+            <div>
+              <h2 className="font-display font-bold text-lg uppercase tracking-widest text-red-400">Controle de Servidores</h2>
+              <p className="text-sm text-muted-foreground mt-1">
+                Gerencie quais servidores Discord têm o <span className="text-cyan-400 font-bold">Auto Claim desabilitado</span>.
+                Quando um servidor está bloqueado, o bot ignora completamente qualquer personagem nele — nenhuma wishlist é verificada e nenhum claim é feito.
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Formulário de adição */}
+      <Card className="border-border/30 bg-secondary/10">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-display uppercase tracking-widest flex items-center gap-2">
+            <Plus className="w-4 h-4 text-primary" />
+            Adicionar Servidor
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="flex flex-col sm:flex-row gap-2">
+            <div className="flex-1 space-y-1">
+              <label className="text-xs uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
+                <Hash className="w-3.5 h-3.5" /> ID do Servidor
+              </label>
+              <Input
+                value={newServerId}
+                onChange={e => { setNewServerId(e.target.value); setError(null); }}
+                placeholder="ex: 123456789012345678"
+                className="font-mono text-sm h-9"
+                onKeyDown={e => e.key === "Enter" && addServer()}
+              />
+            </div>
+            <div className="flex-1 space-y-1">
+              <label className="text-xs uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
+                <Server className="w-3.5 h-3.5" /> Nome (opcional)
+              </label>
+              <Input
+                value={newLabel}
+                onChange={e => setNewLabel(e.target.value)}
+                placeholder="ex: Servidor da Galera"
+                className="text-sm h-9"
+                onKeyDown={e => e.key === "Enter" && addServer()}
+              />
+            </div>
+            <div className="flex items-end">
+              <Button onClick={addServer} disabled={saving || !newServerId.trim()} className="h-9 gap-2 bg-red-500/20 hover:bg-red-500/30 border border-red-500/30 text-red-300">
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Ban className="w-4 h-4" />}
+                Bloquear
+              </Button>
+            </div>
+          </div>
+          {error && (
+            <p className="text-xs text-red-400 font-mono flex items-center gap-1.5">
+              <ServerCrash className="w-3.5 h-3.5 shrink-0" /> {error}
+            </p>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Lista de servidores */}
+      <Card className="border-border/30 bg-secondary/10">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-display uppercase tracking-widest flex items-center justify-between">
+            <span className="flex items-center gap-2">
+              <ShieldBan className="w-4 h-4 text-primary" />
+              Servidores Gerenciados
+            </span>
+            <Badge variant="outline" className="text-xs font-mono">
+              {servers.filter(s => s.blocked).length} bloqueado{servers.filter(s => s.blocked).length !== 1 ? "s" : ""}
+            </Badge>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {loadingData ? (
+            <div className="flex items-center gap-3 py-6 justify-center">
+              <Loader2 className="w-5 h-5 animate-spin text-primary" />
+              <span className="text-sm text-muted-foreground font-display uppercase tracking-widest">Carregando...</span>
+            </div>
+          ) : servers.length === 0 ? (
+            <div className="text-center py-8 space-y-2">
+              <CircleCheck className="w-10 h-10 text-green-400/50 mx-auto" />
+              <p className="text-sm text-muted-foreground font-display uppercase tracking-widest">Nenhum servidor gerenciado</p>
+              <p className="text-xs text-muted-foreground">Auto Claim está liberado em todos os servidores</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <AnimatePresence mode="popLayout">
+                {servers.map((server, idx) => (
+                  <motion.div
+                    key={server.serverId}
+                    initial={{ opacity: 0, x: -12 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: 12, height: 0 }}
+                    transition={{ duration: 0.2, delay: idx * 0.04 }}
+                    className={cn(
+                      "flex items-center gap-3 p-3 rounded-xl border transition-all duration-300",
+                      server.blocked
+                        ? "bg-red-500/8 border-red-500/25"
+                        : "bg-green-500/8 border-green-500/20"
+                    )}
+                  >
+                    {/* Status icon */}
+                    <div className={cn("p-2 rounded-lg shrink-0", server.blocked ? "bg-red-500/15" : "bg-green-500/15")}>
+                      {server.blocked
+                        ? <Ban className="w-4 h-4 text-red-400" />
+                        : <CircleCheck className="w-4 h-4 text-green-400" />
+                      }
+                    </div>
+
+                    {/* Info */}
+                    <div className="flex-1 min-w-0">
+                      <p className="font-bold text-sm truncate">
+                        {server.label || <span className="text-muted-foreground italic">Sem nome</span>}
+                      </p>
+                      <p className="font-mono text-xs text-muted-foreground truncate">{server.serverId}</p>
+                    </div>
+
+                    {/* Badge de status */}
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        "text-[10px] uppercase tracking-widest shrink-0 hidden sm:flex",
+                        server.blocked
+                          ? "border-red-500/40 text-red-400 bg-red-500/10"
+                          : "border-green-500/40 text-green-400 bg-green-500/10"
+                      )}
+                    >
+                      {server.blocked ? "Bloqueado" : "Liberado"}
+                    </Badge>
+
+                    {/* Toggle */}
+                    <Switch
+                      checked={!server.blocked}
+                      onCheckedChange={checked => toggleBlocked(server.serverId, !checked)}
+                      disabled={togglingId === server.serverId}
+                      title={server.blocked ? "Liberar Auto Claim neste servidor" : "Bloquear Auto Claim neste servidor"}
+                    />
+
+                    {/* Delete */}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 w-8 p-0 text-muted-foreground hover:text-red-400 hover:bg-red-500/10 shrink-0"
+                      onClick={() => deleteServer(server.serverId)}
+                      disabled={deletingId === server.serverId}
+                      title="Remover da lista"
+                    >
+                      {deletingId === server.serverId
+                        ? <Loader2 className="w-4 h-4 animate-spin" />
+                        : <Trash2 className="w-4 h-4" />
+                      }
+                    </Button>
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Info box */}
+      <Card className="border-border/20 bg-background/40">
+        <CardContent className="p-4">
+          <div className="space-y-2">
+            <p className="text-xs font-display uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5" /> Como funciona
+            </p>
+            <ul className="text-xs text-muted-foreground space-y-1 pl-1">
+              <li className="flex items-start gap-2"><span className="text-red-400 shrink-0">⛔</span> <span>Servidor <strong>Bloqueado</strong>: Auto Claim completamente desabilitado — nenhum personagem será reivindicado, independente da wishlist</span></li>
+              <li className="flex items-start gap-2"><span className="text-green-400 shrink-0">✅</span> <span>Servidor <strong>Liberado</strong>: Auto Claim funciona normalmente conforme a wishlist configurada</span></li>
+              <li className="flex items-start gap-2"><span className="text-blue-400 shrink-0">⚡</span> <span>A mudança tem efeito <strong>imediato</strong> em todos os bots ativos</span></li>
+            </ul>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

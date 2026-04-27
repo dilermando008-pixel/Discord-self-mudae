@@ -33,6 +33,7 @@ export interface ClaimReactConfig {
   enableAutoReact: boolean;
   enableAutoSphere: boolean;
   autoDk: boolean; // envia $dk diariamente e ao detectar falta de poder
+  blockedGuildIds?: Set<string>; // IDs de servidores onde o Auto Claim está desabilitado
   onAdminCommand?: (cmd: "start" | "stop", targetUsername?: string) => Promise<{ text: string; activeBotNames: string[]; targetAvatarUrl?: string }>;
   onSelfCommand?: (cmd: "start" | "stop") => Promise<{ active: boolean }>;
   onSetCommand?: (newCmd: string) => Promise<{ oldCmd: string }>;
@@ -855,6 +856,13 @@ export class ClaimReactBot {
 
         // ---- AUTO CLAIM: verifica wishlist e reivindica ----
         if (!this.config.enableAutoClaim || !isClaimChannel) return;
+
+        // Verifica se o servidor está bloqueado pelo ADM
+        const guildId: string | undefined = (msg.guild?.id ?? msg.guildId) as string | undefined;
+        if (guildId && this.config.blockedGuildIds?.has(guildId)) {
+          console.log(`[AutoClaim] ⛔ Servidor ${guildId} está desabilitado pelo ADM — claim ignorado no canal ${channelId}`);
+          return;
+        }
 
         const embed = msg.embeds?.[0];
         if (!embed) return;

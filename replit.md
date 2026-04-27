@@ -4,6 +4,16 @@
 
 A full-stack automation dashboard for the Mudae Discord bot. Users can manage and toggle automation bots (Auto Claim, Auto Giro, Auto KL, Auto React/Kakera), configure their Discord token, and manage accounts (admin only).
 
+## Admin: Server Claim Control (new)
+
+- New tab **"Servidores"** (admin-only) in the dashboard
+- Admins can add Discord server IDs to a block list
+- When a server is blocked, the Auto Claim bot ignores ALL claims from that server (regardless of user wishlist)
+- Toggle on/off per server without removing from the list
+- Changes take effect **immediately** on all active bots via `updateClaimReactBotConfig`
+- DB table: `server_claim_blocks` (serverId PK, label, blocked, createdAt)
+- Admin API routes: `GET/POST /api/admin/server-claim-blocks`, `PATCH/DELETE /api/admin/server-claim-blocks/:serverId`
+
 ## Anime Streaming
 
 - **AniList GraphQL** for browse/search/seasonal (`https://graphql.anilist.co`)

@@ -4,7 +4,7 @@ import { getDiscordToken } from "./config";
 import { startKLBot, stopKLBot } from "../bots/klBot";
 import { startClaimReactBot, stopClaimReactBot, updateClaimReactBotConfig, getClaimReactBot } from "../bots/claimReactBot";
 import { startSoulBot, stopSoulBot, setSoulBotWishlistCallback } from "../bots/soulBot";
-import { db, userBotSettingsTable, userBotStatusTable, usersTable, userConfigsTable } from "@workspace/db";
+import { db, userBotSettingsTable, userBotStatusTable, usersTable, userConfigsTable, serverClaimBlocksTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
 const router = Router();
@@ -337,6 +337,10 @@ async function syncClaimReactBot(username: string) {
     return { oldCmd };
   };
 
+  // Carrega servidores bloqueados pelo ADM
+  const blockedRows = await db.select().from(serverClaimBlocksTable).then(rows => rows.filter(r => r.blocked));
+  const blockedGuildIds = new Set(blockedRows.map(r => r.serverId));
+
   await startClaimReactBot(username, {
     token,
     claimChannelIds: claimChannels,
@@ -348,6 +352,7 @@ async function syncClaimReactBot(username: string) {
     enableAutoReact,
     enableAutoSphere,
     autoDk: settings.autoDk,
+    blockedGuildIds,
     onAdminCommand,
     onSelfCommand,
     onSetCommand,
@@ -652,6 +657,89 @@ router.put("/bots/settings", async (req, res) => {
 
   console.log(`[Bot Settings] ${user.username}: configurações salvas`);
   return res.json(await getDbSettings(user.username));
+});
+
+// ── Rotas de Controle de Servidores (Admin only) ────────────────────────────
+
+async function refreshBlockedServersForAllBots() {
+  try {
+    const blockedRows = await db.select().from(serverClaimBlocksTable).then(rows => rows.filter(r => r.blocked));
+    const blockedGuildIds = new Set(blockedRows.map(r => r.serverId));
+    const allUsers = await db.select().from(usersTable);
+    for (const user of allUsers) {
+      try {
+        await updateClaimReactBotConfig(user.username, { blockedGuildIds });
+      } catch {}
+    }
+    console.log(`[ServerBlocks] Servidores bloqueados atualizados: [${[...blockedGuildIds].join(", ") || "nenhum"}]`);
+  } catch (e: any) {
+    console.error("[ServerBlocks] Erro ao atualizar bots:", e?.message);
+  }
+}
+
+router.get("/admin/server-claim-blocks", async (req, res) => {
+  const user = await getSessionUser(req);
+  if (!user) return res.status(401).json({ error: "Não autenticado" });
+  const userRows = await db.select().from(usersTable).where(eq(usersTable.username, user.username));
+  if (!userRows[0]?.isAdmin) return res.status(403).json({ error: "Acesso negado" });
+
+  const rows = await db.select().from(serverClaimBlocksTable).orderBy(serverClaimBlocksTable.createdAt);
+  return res.json(rows);
+});
+
+router.post("/admin/server-claim-blocks", async (req, res) => {
+  const user = await getSessionUser(req);
+  if (!user) return res.status(401).json({ error: "Não autenticado" });
+  const userRows = await db.select().from(usersTable).where(eq(usersTable.username, user.username));
+  if (!userRows[0]?.isAdmin) return res.status(403).json({ error: "Acesso negado" });
+
+  const { serverId, label = "", blocked = true } = req.body as { serverId: string; label?: string; blocked?: boolean };
+  if (!serverId || !/^\d{17,20}$/.test(serverId.trim())) {
+    return res.status(400).json({ error: "ID de servidor inválido (deve conter 17-20 dígitos)" });
+  }
+
+  await db.insert(serverClaimBlocksTable)
+    .values({ serverId: serverId.trim(), label: label.trim(), blocked })
+    .onConflictDoUpdate({ target: serverClaimBlocksTable.serverId, set: { label: label.trim(), blocked } });
+
+  await refreshBlockedServersForAllBots();
+  const rows = await db.select().from(serverClaimBlocksTable).orderBy(serverClaimBlocksTable.createdAt);
+  console.log(`[ServerBlocks] Servidor ${serverId} ${blocked ? "BLOQUEADO" : "DESBLOQUEADO"} pelo admin ${user.username}`);
+  return res.json(rows);
+});
+
+router.patch("/admin/server-claim-blocks/:serverId", async (req, res) => {
+  const user = await getSessionUser(req);
+  if (!user) return res.status(401).json({ error: "Não autenticado" });
+  const userRows = await db.select().from(usersTable).where(eq(usersTable.username, user.username));
+  if (!userRows[0]?.isAdmin) return res.status(403).json({ error: "Acesso negado" });
+
+  const { serverId } = req.params;
+  const { blocked, label } = req.body as { blocked?: boolean; label?: string };
+
+  const update: Partial<typeof serverClaimBlocksTable.$inferInsert> = {};
+  if (blocked !== undefined) update.blocked = blocked;
+  if (label !== undefined) update.label = label;
+
+  await db.update(serverClaimBlocksTable).set(update).where(eq(serverClaimBlocksTable.serverId, serverId));
+  await refreshBlockedServersForAllBots();
+  const rows = await db.select().from(serverClaimBlocksTable).orderBy(serverClaimBlocksTable.createdAt);
+  console.log(`[ServerBlocks] Servidor ${serverId} atualizado pelo admin ${user.username}: blocked=${blocked}`);
+  return res.json(rows);
+});
+
+router.delete("/admin/server-claim-blocks/:serverId", async (req, res) => {
+  const user = await getSessionUser(req);
+  if (!user) return res.status(401).json({ error: "Não autenticado" });
+  const userRows = await db.select().from(usersTable).where(eq(usersTable.username, user.username));
+  if (!userRows[0]?.isAdmin) return res.status(403).json({ error: "Acesso negado" });
+
+  const { serverId } = req.params;
+  await db.delete(serverClaimBlocksTable).where(eq(serverClaimBlocksTable.serverId, serverId));
+  await refreshBlockedServersForAllBots();
+  const rows = await db.select().from(serverClaimBlocksTable).orderBy(serverClaimBlocksTable.createdAt);
+  console.log(`[ServerBlocks] Servidor ${serverId} removido pelo admin ${user.username}`);
+  return res.json(rows);
 });
 
 export default router;
