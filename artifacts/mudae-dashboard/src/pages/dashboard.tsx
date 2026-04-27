@@ -5,7 +5,7 @@ import {
   Pickaxe, RotateCw, Zap, Heart, Settings2, Server, Cpu,
   Save, Loader2, Plus, Trash2, ChevronDown, ChevronUp,
   Clock, List, Sparkles, ShieldCheck, Shield, User, LogOut, Hash, Terminal, KeyRound, Gem, Star, Palette, CheckCircle2, Tv,
-  Ban, CircleCheck, ServerCrash, ShieldBan,
+  Ban, CircleCheck, ServerCrash, ShieldBan, Bell, BellRing, Trash, RefreshCw, Swords,
 } from "lucide-react";
 import { AnimePage } from "./anime-page";
 import { useTheme } from "@/lib/theme-context";
@@ -61,7 +61,8 @@ const BOTS: {
 export default function Dashboard() {
   const { isAuthenticated, username, isAdmin, token, logout } = useAuth();
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<"bots" | "config" | "profile" | "accounts" | "tema" | "anime" | "servidores">("bots");
+  const [activeTab, setActiveTab] = useState<"bots" | "config" | "profile" | "accounts" | "tema" | "anime" | "servidores" | "alertas">("bots");
+  const [unreadClaimCount, setUnreadClaimCount] = useState(0);
 
   const { data: statusData, isLoading: isStatusLoading } = useGetBotStatus({
     query: { refetchInterval: 5000, enabled: isAuthenticated },
@@ -70,6 +71,39 @@ export default function Dashboard() {
   const { data: settingsData, isLoading: isSettingsLoading } = useGetBotSettings({
     query: { enabled: isAuthenticated },
   });
+
+  const apiBase = ((import.meta as any).env?.VITE_API_URL ?? "").replace(/\/$/, "");
+
+  useEffect(() => {
+    if (!isAdmin || !isAuthenticated) return;
+    const fetchUnread = async () => {
+      try {
+        const t = localStorage.getItem("mudae_token");
+        const r = await fetch(`${apiBase}/api/admin/claim-notifications`, {
+          headers: { Authorization: `Bearer ${t}` },
+        });
+        if (r.ok) {
+          const d = await r.json();
+          setUnreadClaimCount(d.unreadCount ?? 0);
+        }
+      } catch {}
+    };
+    fetchUnread();
+    const interval = setInterval(fetchUnread, 5000);
+    return () => clearInterval(interval);
+  }, [isAdmin, isAuthenticated, apiBase]);
+
+  const handleTabChange = useCallback((tab: typeof activeTab) => {
+    setActiveTab(tab);
+    if (tab === "alertas" && isAdmin) {
+      setUnreadClaimCount(0);
+      const t = localStorage.getItem("mudae_token");
+      fetch(`${apiBase}/api/admin/claim-notifications/read`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${t}` },
+      }).catch(() => {});
+    }
+  }, [apiBase, isAdmin]);
 
   return (
     <div className="space-y-6 pb-12">
@@ -105,19 +139,36 @@ export default function Dashboard() {
 
       {/* Tabs */}
       <div className="flex gap-1 border-b border-border/40 flex-wrap">
-        {(["bots", "config", "profile", "tema", "anime", ...(isAdmin ? ["accounts", "servidores"] : [])] as const).map((tab) => (
+        {(["bots", "config", "profile", "tema", "anime", ...(isAdmin ? ["accounts", "servidores", "alertas"] : [])] as const).map((tab) => (
           <button
             key={tab}
-            onClick={() => setActiveTab(tab as any)}
+            onClick={() => handleTabChange(tab as any)}
             className={cn(
-              "px-4 py-2 text-sm font-display uppercase tracking-wider border-b-2 -mb-px transition-all duration-200 flex items-center gap-1.5",
+              "px-4 py-2 text-sm font-display uppercase tracking-wider border-b-2 -mb-px transition-all duration-200 flex items-center gap-1.5 relative",
               activeTab === tab ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
             )}
           >
             {tab === "tema" && <Palette className="w-3.5 h-3.5" />}
             {tab === "anime" && <Tv className="w-3.5 h-3.5" />}
             {tab === "servidores" && <ShieldBan className="w-3.5 h-3.5" />}
-            {tab === "bots" ? "Bots" : tab === "config" ? "Configuração" : tab === "profile" ? "Minha Conta" : tab === "tema" ? "Tema" : tab === "anime" ? "Anime" : tab === "servidores" ? "Servidores" : "Contas"}
+            {tab === "alertas" && (
+              <span className="relative">
+                {unreadClaimCount > 0 ? <BellRing className="w-3.5 h-3.5 text-amber-400" /> : <Bell className="w-3.5 h-3.5" />}
+                {unreadClaimCount > 0 && (
+                  <span className="absolute -top-1.5 -right-2 bg-amber-500 text-black text-[9px] font-bold rounded-full min-w-[14px] h-[14px] flex items-center justify-center px-0.5 leading-none">
+                    {unreadClaimCount > 99 ? "99+" : unreadClaimCount}
+                  </span>
+                )}
+              </span>
+            )}
+            {tab === "bots" ? "Bots"
+              : tab === "config" ? "Configuração"
+              : tab === "profile" ? "Minha Conta"
+              : tab === "tema" ? "Tema"
+              : tab === "anime" ? "Anime"
+              : tab === "servidores" ? "Servidores"
+              : tab === "alertas" ? "Alertas"
+              : "Contas"}
           </button>
         ))}
       </div>
@@ -167,6 +218,11 @@ export default function Dashboard() {
         {activeTab === "servidores" && isAdmin && (
           <motion.div key="servidores" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.3 }}>
             <ServerControlSection />
+          </motion.div>
+        )}
+        {activeTab === "alertas" && isAdmin && (
+          <motion.div key="alertas" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.3 }}>
+            <ClaimNotificationsSection />
           </motion.div>
         )}
       </AnimatePresence>
@@ -1057,6 +1113,244 @@ function ThemeSection() {
           <span className="text-sm text-muted-foreground font-display uppercase tracking-widest">Aplicando tema...</span>
         </div>
       )}
+    </div>
+  );
+}
+
+// ── Aba Alertas de Claim (Admin only) ───────────────────────────────────────
+
+interface ClaimNotif {
+  id: string;
+  username: string;
+  characterName: string;
+  channelId: string;
+  guildId: string;
+  superada: boolean;
+  claimedAt: number;
+  read: boolean;
+}
+
+function ClaimNotificationsSection() {
+  const [notifs, setNotifs] = useState<ClaimNotif[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [clearing, setClearing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [lastRefresh, setLastRefresh] = useState(Date.now());
+
+  const apiBase = ((import.meta as any).env?.VITE_API_URL ?? "").replace(/\/$/, "");
+  const token = typeof localStorage !== "undefined" ? localStorage.getItem("mudae_token") : null;
+  const authHeaders: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {};
+
+  const loadNotifs = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      const r = await fetch(`${apiBase}/api/admin/claim-notifications`, { headers: authHeaders });
+      if (r.ok) {
+        const d = await r.json();
+        setNotifs(d.notifications ?? []);
+        setError(null);
+      } else {
+        const d = await r.json().catch(() => ({}));
+        setError(d.error ?? `Erro ${r.status}`);
+      }
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+      setLastRefresh(Date.now());
+    }
+  }, [apiBase, token]);
+
+  useEffect(() => {
+    loadNotifs();
+    const interval = setInterval(() => loadNotifs(true), 5000);
+    return () => clearInterval(interval);
+  }, [loadNotifs]);
+
+  const clearAll = async () => {
+    setClearing(true);
+    try {
+      await fetch(`${apiBase}/api/admin/claim-notifications`, { method: "DELETE", headers: authHeaders });
+      setNotifs([]);
+    } catch {}
+    setClearing(false);
+  };
+
+  function formatTime(ts: number): string {
+    const d = new Date(ts);
+    const now = Date.now();
+    const diff = now - ts;
+    if (diff < 60000) return `${Math.floor(diff / 1000)}s atrás`;
+    if (diff < 3600000) return `${Math.floor(diff / 60000)}min atrás`;
+    return d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  }
+
+  const userColors: Record<string, string> = {};
+  const COLOR_POOL = [
+    "text-cyan-400 bg-cyan-500/10 border-cyan-500/30",
+    "text-purple-400 bg-purple-500/10 border-purple-500/30",
+    "text-amber-400 bg-amber-500/10 border-amber-500/30",
+    "text-pink-400 bg-pink-500/10 border-pink-500/30",
+    "text-emerald-400 bg-emerald-500/10 border-emerald-500/30",
+    "text-blue-400 bg-blue-500/10 border-blue-500/30",
+    "text-orange-400 bg-orange-500/10 border-orange-500/30",
+    "text-teal-400 bg-teal-500/10 border-teal-500/30",
+  ];
+  let colorIdx = 0;
+  function getUserColor(username: string): string {
+    if (!userColors[username]) {
+      userColors[username] = COLOR_POOL[colorIdx % COLOR_POOL.length];
+      colorIdx++;
+    }
+    return userColors[username];
+  }
+
+  const unread = notifs.filter(n => !n.read).length;
+
+  return (
+    <div className="space-y-5">
+      {/* Header card */}
+      <Card className="border-amber-500/20 bg-amber-500/5">
+        <CardContent className="p-5">
+          <div className="flex items-center justify-between gap-4 flex-wrap">
+            <div className="flex items-start gap-4">
+              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20">
+                <BellRing className="w-6 h-6 text-amber-400" />
+              </div>
+              <div>
+                <h2 className="font-display font-bold text-lg uppercase tracking-widest text-amber-400">Alertas de Claim</h2>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Notificações em tempo real de cada <span className="text-cyan-400 font-bold">Auto Claim</span> bem-sucedido.
+                  Atualiza automaticamente a cada 5 segundos.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => loadNotifs()}
+                disabled={loading}
+                className="h-8 gap-1.5 text-muted-foreground hover:text-foreground"
+              >
+                <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
+                Atualizar
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={clearAll}
+                disabled={clearing || notifs.length === 0}
+                className="h-8 gap-1.5 text-muted-foreground hover:text-red-400"
+              >
+                {clearing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash className="w-3.5 h-3.5" />}
+                Limpar
+              </Button>
+            </div>
+          </div>
+
+          {/* Stats bar */}
+          <div className="flex items-center gap-4 mt-4 pt-4 border-t border-amber-500/15">
+            <div className="flex items-center gap-2">
+              <span className="text-2xl font-mono font-black text-amber-400">{notifs.length}</span>
+              <span className="text-xs text-muted-foreground uppercase tracking-widest">total</span>
+            </div>
+            <div className="h-8 w-px bg-border/40" />
+            <div className="flex items-center gap-2">
+              <span className="text-2xl font-mono font-black text-primary">{unread}</span>
+              <span className="text-xs text-muted-foreground uppercase tracking-widest">não lidos</span>
+            </div>
+            <div className="h-8 w-px bg-border/40" />
+            <div className="flex items-center gap-2">
+              <span className="text-2xl font-mono font-black text-emerald-400">
+                {[...new Set(notifs.map(n => n.username))].length}
+              </span>
+              <span className="text-xs text-muted-foreground uppercase tracking-widest">usuários</span>
+            </div>
+            <div className="ml-auto text-[10px] text-muted-foreground font-mono">
+              Atualizado {formatTime(lastRefresh)}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Notificações */}
+      <Card className="border-border/30 bg-secondary/10">
+        <CardContent className="p-4">
+          {error && (
+            <p className="text-xs text-red-400 font-mono flex items-center gap-1.5 mb-3">
+              <ServerCrash className="w-3.5 h-3.5" /> {error}
+            </p>
+          )}
+
+          {loading && notifs.length === 0 ? (
+            <div className="flex items-center gap-3 py-8 justify-center">
+              <Loader2 className="w-5 h-5 animate-spin text-primary" />
+              <span className="text-sm text-muted-foreground font-display uppercase tracking-widest">Carregando...</span>
+            </div>
+          ) : notifs.length === 0 ? (
+            <div className="text-center py-10 space-y-3">
+              <Bell className="w-12 h-12 text-muted-foreground/30 mx-auto" />
+              <p className="text-sm text-muted-foreground font-display uppercase tracking-widest">Nenhum claim registrado</p>
+              <p className="text-xs text-muted-foreground">Os alertas aparecem aqui em tempo real quando um bot faz um claim</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <AnimatePresence mode="popLayout" initial={false}>
+                {notifs.map((n, idx) => {
+                  const colorClass = getUserColor(n.username);
+                  const [textCol, bgCol, borderCol] = colorClass.split(" ");
+                  return (
+                    <motion.div
+                      key={n.id}
+                      initial={{ opacity: 0, y: -8, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, x: 20 }}
+                      transition={{ duration: 0.2, delay: idx < 5 ? idx * 0.03 : 0 }}
+                      className={cn(
+                        "flex items-start gap-3 p-3 rounded-xl border transition-all duration-300",
+                        n.read
+                          ? "bg-secondary/20 border-border/20 opacity-70"
+                          : "bg-amber-500/5 border-amber-500/20"
+                      )}
+                    >
+                      {/* User badge */}
+                      <div className={cn("px-2.5 py-1 rounded-lg border text-xs font-bold font-mono shrink-0 mt-0.5", bgCol, borderCol, textCol)}>
+                        {n.username}
+                      </div>
+
+                      {/* Info */}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Swords className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                          <span className="font-bold text-sm truncate">{n.characterName}</span>
+                          {n.superada && (
+                            <Badge variant="outline" className="text-[9px] border-yellow-500/40 text-yellow-400 bg-yellow-500/10 px-1.5 py-0 h-4 shrink-0">
+                              Superada
+                            </Badge>
+                          )}
+                          {!n.read && (
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
+                          )}
+                        </div>
+                        <div className="flex items-center gap-3 mt-1 text-[11px] text-muted-foreground font-mono">
+                          <span title="Canal">#{n.channelId}</span>
+                          {n.guildId && <span title="Servidor">🏠 {n.guildId}</span>}
+                        </div>
+                      </div>
+
+                      {/* Timestamp */}
+                      <div className="text-[11px] text-muted-foreground font-mono shrink-0 text-right">
+                        {formatTime(n.claimedAt)}
+                      </div>
+                    </motion.div>
+                  );
+                })}
+              </AnimatePresence>
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

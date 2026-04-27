@@ -34,6 +34,7 @@ export interface ClaimReactConfig {
   enableAutoSphere: boolean;
   autoDk: boolean; // envia $dk diariamente e ao detectar falta de poder
   blockedGuildIds?: Set<string>; // IDs de servidores onde o Auto Claim está desabilitado
+  onClaimSuccess?: (info: { characterName: string; channelId: string; guildId: string; superada: boolean }) => void;
   onAdminCommand?: (cmd: "start" | "stop", targetUsername?: string) => Promise<{ text: string; activeBotNames: string[]; targetAvatarUrl?: string }>;
   onSelfCommand?: (cmd: "start" | "stop") => Promise<{ active: boolean }>;
   onSetCommand?: (newCmd: string) => Promise<{ oldCmd: string }>;
@@ -941,6 +942,15 @@ export class ClaimReactBot {
 
         if (!claimed) {
           console.log(`[AutoClaim] ⚠️ Nenhum método de claim encontrado para "${characterName}"`);
+        } else if (this.config.onClaimSuccess) {
+          try {
+            this.config.onClaimSuccess({
+              characterName,
+              channelId,
+              guildId: guildId ?? "",
+              superada,
+            });
+          } catch {}
         }
       } catch (e: any) {
         console.error("[ClaimReact] Erro no messageCreate:", e?.message);

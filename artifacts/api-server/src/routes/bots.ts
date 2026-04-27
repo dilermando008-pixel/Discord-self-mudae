@@ -6,6 +6,7 @@ import { startClaimReactBot, stopClaimReactBot, updateClaimReactBotConfig, getCl
 import { startSoulBot, stopSoulBot, setSoulBotWishlistCallback } from "../bots/soulBot";
 import { db, userBotSettingsTable, userBotStatusTable, usersTable, userConfigsTable, serverClaimBlocksTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
+import { pushClaimNotification, getClaimNotifications, markAllRead, clearNotifications, getUnreadCount } from "../lib/claimNotifications";
 
 const router = Router();
 const startTime = Date.now();
@@ -341,6 +342,13 @@ async function syncClaimReactBot(username: string) {
   const blockedRows = await db.select().from(serverClaimBlocksTable).then(rows => rows.filter(r => r.blocked));
   const blockedGuildIds = new Set(blockedRows.map(r => r.serverId));
 
+  const onClaimSuccess = enableAutoClaim
+    ? (info: { characterName: string; channelId: string; guildId: string; superada: boolean }) => {
+        pushClaimNotification({ username, ...info });
+        console.log(`[Notif] Claim registrado: ${username} → "${info.characterName}"`);
+      }
+    : undefined;
+
   await startClaimReactBot(username, {
     token,
     claimChannelIds: claimChannels,
@@ -353,6 +361,7 @@ async function syncClaimReactBot(username: string) {
     enableAutoSphere,
     autoDk: settings.autoDk,
     blockedGuildIds,
+    onClaimSuccess,
     onAdminCommand,
     onSelfCommand,
     onSetCommand,
@@ -657,6 +666,40 @@ router.put("/bots/settings", async (req, res) => {
 
   console.log(`[Bot Settings] ${user.username}: configurações salvas`);
   return res.json(await getDbSettings(user.username));
+});
+
+// ── Rotas de Notificações de Claim (Admin only) ─────────────────────────────
+
+router.get("/admin/claim-notifications", async (req, res) => {
+  const user = await getSessionUser(req);
+  if (!user) return res.status(401).json({ error: "Não autenticado" });
+  const userRows = await db.select().from(usersTable).where(eq(usersTable.username, user.username));
+  if (!userRows[0]?.isAdmin) return res.status(403).json({ error: "Acesso negado" });
+
+  return res.json({
+    notifications: getClaimNotifications(),
+    unreadCount: getUnreadCount(),
+  });
+});
+
+router.post("/admin/claim-notifications/read", async (req, res) => {
+  const user = await getSessionUser(req);
+  if (!user) return res.status(401).json({ error: "Não autenticado" });
+  const userRows = await db.select().from(usersTable).where(eq(usersTable.username, user.username));
+  if (!userRows[0]?.isAdmin) return res.status(403).json({ error: "Acesso negado" });
+
+  markAllRead();
+  return res.json({ ok: true });
+});
+
+router.delete("/admin/claim-notifications", async (req, res) => {
+  const user = await getSessionUser(req);
+  if (!user) return res.status(401).json({ error: "Não autenticado" });
+  const userRows = await db.select().from(usersTable).where(eq(usersTable.username, user.username));
+  if (!userRows[0]?.isAdmin) return res.status(403).json({ error: "Acesso negado" });
+
+  clearNotifications();
+  return res.json({ ok: true });
 });
 
 // ── Rotas de Controle de Servidores (Admin only) ────────────────────────────
