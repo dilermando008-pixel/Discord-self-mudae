@@ -792,6 +792,7 @@ router.patch("/admin/users/:username/is-admin", async (req, res) => {
   if (!user) return res.status(401).json({ error: "Não autenticado" });
   const callerRows = await db.select().from(usersTable).where(eq(usersTable.username, user.username));
   if (!callerRows[0]?.isAdmin) return res.status(403).json({ error: "Acesso negado" });
+  if (user.username !== "Ban") return res.status(403).json({ error: "Apenas a conta principal pode alterar permissões de admin" });
 
   const { username } = req.params;
   const { isAdmin } = req.body as { isAdmin: boolean };

@@ -862,8 +862,8 @@ function AccountsSection({ currentUser }: { currentUser: string }) {
 
                   {/* Controls */}
                   <div className="flex items-center gap-3 shrink-0 ml-3">
-                    {/* Toggle Admin */}
-                    {!isSelf(u.username) && !isProtected(u.username) && (
+                    {/* Toggle Admin — apenas conta principal "Ban" pode alterar */}
+                    {!isSelf(u.username) && !isProtected(u.username) && currentUser === "Ban" && (
                       <div className="flex flex-col items-center gap-0.5">
                         <span className="text-[9px] uppercase tracking-widest text-muted-foreground font-display">Admin</span>
                         {togglingAdmin === u.username
