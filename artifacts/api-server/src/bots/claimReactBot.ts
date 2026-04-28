@@ -92,11 +92,7 @@ function matchesWishlist(
   const normalized = normalizeStr(characterName);
   for (const entry of entries) {
     if (!entry.name) continue;
-    if (
-      normalized === entry.name ||
-      normalized.includes(entry.name) ||
-      entry.name.includes(normalized)
-    ) {
+    if (normalized === entry.name) {
       if (isSuperada && !entry.acceptSuperada) continue;
       return true;
     }
