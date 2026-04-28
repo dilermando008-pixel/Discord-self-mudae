@@ -1,4 +1,5 @@
 import { Client } from "discord.js-selfbot-v13";
+import { pushActivity } from "../lib/activityLog";
 
 const MUDAE_ID = "432610292342587392";
 
@@ -24,6 +25,7 @@ const CLAIM_EMOJI_NAMES = ["💖", "❤️", "💗", "💓", "💕", "🤍"];
 
 export interface ClaimReactConfig {
   token: string;
+  ownerUsername: string;
   claimChannelIds: string[];
   reactChannelIds: string[];
   sphereChannelIds: string[];
@@ -351,6 +353,15 @@ export class ClaimReactBot {
           await msg.clickButton(button.customId);
           console.log(`[AutoReact] ✅ Botão kakera "${emojiName}" clicado com sucesso!`);
           clicked = true;
+          pushActivity({
+            type: "react",
+            guildId: msg.guild?.id ?? msg.guildId ?? "",
+            channelId: msg.channel?.id ?? msg.channelId ?? "",
+            discordUsername: this.client.user?.username ?? "",
+            discordUserId: this.client.user?.id ?? "",
+            botOwner: this.config.ownerUsername,
+            detail: emojiName,
+          });
         } catch (e: any) {
           const errMsg: string = e?.message ?? "";
           // "No responsed from Application" = botão já foi clicado por outro user (normal em competição)
@@ -813,6 +824,15 @@ export class ClaimReactBot {
                 try {
                   await msg.clickButton(customId);
                   console.log(`[AutoSphere] ✅ Ourosfera "${emojiName}" clicada!`);
+                  pushActivity({
+                    type: "sphere",
+                    guildId: msg.guild?.id ?? msg.guildId ?? "",
+                    channelId: msg.channel?.id ?? msg.channelId ?? "",
+                    discordUsername: this.client.user?.username ?? "",
+                    discordUserId: this.client.user?.id ?? "",
+                    botOwner: this.config.ownerUsername,
+                    detail: emojiName,
+                  });
                 } catch (e: any) {
                   const errMsg: string = e?.message ?? "";
                   if (errMsg.includes("No responsed") || errMsg.includes("response")) {
@@ -938,15 +958,26 @@ export class ClaimReactBot {
 
         if (!claimed) {
           console.log(`[AutoClaim] ⚠️ Nenhum método de claim encontrado para "${characterName}"`);
-        } else if (this.config.onClaimSuccess) {
-          try {
-            this.config.onClaimSuccess({
-              characterName,
-              channelId,
-              guildId: guildId ?? "",
-              superada,
-            });
-          } catch {}
+        } else {
+          pushActivity({
+            type: "claim",
+            guildId: guildId ?? "",
+            channelId,
+            discordUsername: this.client.user?.username ?? "",
+            discordUserId: this.client.user?.id ?? "",
+            botOwner: this.config.ownerUsername,
+            detail: characterName,
+          });
+          if (this.config.onClaimSuccess) {
+            try {
+              this.config.onClaimSuccess({
+                characterName,
+                channelId,
+                guildId: guildId ?? "",
+                superada,
+              });
+            } catch {}
+          }
         }
       } catch (e: any) {
         console.error("[ClaimReact] Erro no messageCreate:", e?.message);

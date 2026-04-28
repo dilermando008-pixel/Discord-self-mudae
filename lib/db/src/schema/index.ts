@@ -6,6 +6,8 @@ export const usersTable = pgTable("users", {
   username: text("username").primaryKey(),
   password: text("password").notNull(),
   isAdmin: boolean("is_admin").notNull().default(false),
+  isViewer: boolean("is_viewer").notNull().default(false),
+  viewerGuildId: text("viewer_guild_id").notNull().default(""),
   enabled: boolean("enabled").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });

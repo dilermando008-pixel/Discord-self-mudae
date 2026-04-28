@@ -8,6 +8,7 @@ import {
   Ban, CircleCheck, ServerCrash, ShieldBan, Bell, BellRing, Trash, RefreshCw, Swords,
 } from "lucide-react";
 import { AnimePage } from "./anime-page";
+import ViewerDashboard from "./viewer-dashboard";
 import { useTheme } from "@/lib/theme-context";
 import { THEMES, THEME_ORDER, type ThemeId } from "@/lib/themes";
 import {
@@ -59,7 +60,9 @@ const BOTS: {
 ];
 
 export default function Dashboard() {
-  const { isAuthenticated, username, isAdmin, token, logout } = useAuth();
+  const { isAuthenticated, username, isAdmin, isViewer, token, logout } = useAuth();
+
+  if (isAuthenticated && isViewer) return <ViewerDashboard />;
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<"bots" | "config" | "profile" | "accounts" | "tema" | "anime" | "servidores" | "alertas">("bots");
   const [unreadClaimCount, setUnreadClaimCount] = useState(0);
@@ -853,6 +856,8 @@ function AccountsSection({ currentUser }: { currentUser: string }) {
   const [newUsername, setNewUsername] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [newIsAdmin, setNewIsAdmin] = useState(false);
+  const [newIsViewer, setNewIsViewer] = useState(false);
+  const [newViewerGuildId, setNewViewerGuildId] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [togglingAdmin, setTogglingAdmin] = useState<string | null>(null);
@@ -865,12 +870,13 @@ function AccountsSection({ currentUser }: { currentUser: string }) {
   const handleCreate = () => {
     setError(""); setSuccess("");
     if (!newUsername) { setError("Preencha o nome de usuário."); return; }
+    if (newIsViewer && !newViewerGuildId) { setError("Conta viewer requer o ID do servidor."); return; }
     createUser(
-      { data: { username: newUsername, password: newPassword || undefined, isAdmin: newIsAdmin } },
+      { data: { username: newUsername, password: newPassword || undefined, isAdmin: newIsViewer ? false : newIsAdmin, isViewer: newIsViewer, viewerGuildId: newIsViewer ? newViewerGuildId : undefined } as any },
       {
         onSuccess: () => {
           setSuccess(`Conta '${newUsername}' criada!`);
-          setNewUsername(""); setNewPassword(""); setNewIsAdmin(false);
+          setNewUsername(""); setNewPassword(""); setNewIsAdmin(false); setNewIsViewer(false); setNewViewerGuildId("");
           refetch();
         },
         onError: (e: any) => setError(e?.response?.data?.error || "Erro ao criar conta."),
@@ -904,7 +910,7 @@ function AccountsSection({ currentUser }: { currentUser: string }) {
     setTogglingEnabled(null);
   };
 
-  const users: Array<{ username: string; isAdmin: boolean; enabled: boolean; createdAt: string }> = usersData?.users || [];
+  const users: Array<{ username: string; isAdmin: boolean; isViewer?: boolean; viewerGuildId?: string; enabled: boolean; createdAt: string }> = usersData?.users || [];
   const isSelf = (u: string) => u === currentUser;
   const isProtected = (u: string) => u === "Ban";
 
@@ -926,12 +932,29 @@ function AccountsSection({ currentUser }: { currentUser: string }) {
               <Input value={newPassword} onChange={(e) => setNewPassword(e.target.value)} type="password" placeholder="Deixe vazio para sem senha" className="font-mono" />
             </div>
           </div>
-          <div className="flex items-center gap-3">
-            <Switch checked={newIsAdmin} onCheckedChange={setNewIsAdmin} />
-            <label className="text-sm text-muted-foreground flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-accent" /> Permissão de Admin
-            </label>
+          <div className="flex flex-wrap gap-x-6 gap-y-3">
+            <div className="flex items-center gap-3">
+              <Switch checked={newIsViewer} onCheckedChange={(v) => { setNewIsViewer(v); if (v) setNewIsAdmin(false); }} />
+              <label className="text-sm text-muted-foreground flex items-center gap-1.5">
+                <Tv className="w-4 h-4 text-primary" /> Conta Viewer (monitor de servidor)
+              </label>
+            </div>
+            {!newIsViewer && (
+              <div className="flex items-center gap-3">
+                <Switch checked={newIsAdmin} onCheckedChange={setNewIsAdmin} />
+                <label className="text-sm text-muted-foreground flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-accent" /> Permissão de Admin
+                </label>
+              </div>
+            )}
           </div>
+          {newIsViewer && (
+            <div className="space-y-1.5">
+              <label className="text-xs uppercase tracking-widest text-muted-foreground">ID do Servidor (Guild ID)</label>
+              <Input value={newViewerGuildId} onChange={(e) => setNewViewerGuildId(e.target.value)} placeholder="ex: 123456789012345678" className="font-mono" />
+              <p className="text-[10px] text-muted-foreground/60">Esta conta só poderá ver atividades neste servidor.</p>
+            </div>
+          )}
           {error && <p className="text-sm text-destructive font-mono">{error}</p>}
           {success && <p className="text-sm text-green-400 font-mono">{success}</p>}
           <Button onClick={handleCreate} disabled={isCreating} className="gap-2">
@@ -979,8 +1002,15 @@ function AccountsSection({ currentUser }: { currentUser: string }) {
                       <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                         {u.isAdmin
                           ? <span className="text-[10px] text-accent flex items-center gap-0.5"><ShieldCheck className="w-2.5 h-2.5" /> Admin</span>
+                          : u.isViewer
+                          ? <span className="text-[10px] text-primary flex items-center gap-0.5"><Tv className="w-2.5 h-2.5" /> Viewer</span>
                           : <span className="text-[10px] text-muted-foreground flex items-center gap-0.5"><User className="w-2.5 h-2.5" /> Usuário</span>
                         }
+                        {u.isViewer && u.viewerGuildId && (
+                          <span className="text-[10px] text-muted-foreground font-mono flex items-center gap-0.5">
+                            <Server className="w-2.5 h-2.5" /> {u.viewerGuildId}
+                          </span>
+                        )}
                         <span className="text-muted-foreground/40 text-[10px]">·</span>
                         {(u.enabled ?? true)
                           ? <span className="text-[10px] text-emerald-400 flex items-center gap-0.5"><CircleCheck className="w-2.5 h-2.5" /> Ativo</span>

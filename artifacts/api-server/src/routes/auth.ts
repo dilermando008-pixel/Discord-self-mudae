@@ -72,7 +72,7 @@ router.post("/auth/login", async (req, res) => {
     return res.status(403).json({ error: "Conta desativada. Entre em contato com o administrador." });
   }
   const token = signToken(user.username);
-  return res.json({ success: true, message: "Login realizado com sucesso", token, username: user.username, isAdmin: user.isAdmin });
+  return res.json({ success: true, message: "Login realizado com sucesso", token, username: user.username, isAdmin: user.isAdmin, isViewer: user.isViewer, viewerGuildId: user.viewerGuildId });
 });
 
 router.post("/auth/logout", (_req, res) => {

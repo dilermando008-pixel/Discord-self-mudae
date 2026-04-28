@@ -7,9 +7,69 @@ import { startSoulBot, stopSoulBot, setSoulBotWishlistCallback } from "../bots/s
 import { db, userBotSettingsTable, userBotStatusTable, usersTable, userConfigsTable, serverClaimBlocksTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { pushClaimNotification, getClaimNotifications, markAllRead, clearNotifications, getUnreadCount } from "../lib/claimNotifications";
+import { pushActivity } from "../lib/activityLog";
 
 const router = Router();
 const startTime = Date.now();
+
+// Cache channelId → guildId para log de atividade
+const channelGuildCache = new Map<string, string>();
+
+async function getGuildIdForChannel(token: string, channelId: string): Promise<string> {
+  const cached = channelGuildCache.get(channelId);
+  if (cached) return cached;
+  try {
+    const res = await fetch(`https://discord.com/api/v9/channels/${channelId}`, {
+      headers: { Authorization: token, "User-Agent": "Mozilla/5.0" },
+    });
+    if (res.ok) {
+      const data = await res.json() as any;
+      const guildId: string = data.guild_id ?? "";
+      if (guildId) channelGuildCache.set(channelId, guildId);
+      return guildId;
+    }
+  } catch {}
+  return "";
+}
+
+const discordUserCache = new Map<string, { id: string; username: string }>();
+
+async function getDiscordUserInfo(token: string, owner: string): Promise<{ id: string; username: string }> {
+  const cached = discordUserCache.get(owner);
+  if (cached) return cached;
+  try {
+    const res = await fetch("https://discord.com/api/v9/users/@me", {
+      headers: { Authorization: token, "User-Agent": "Mozilla/5.0" },
+    });
+    if (res.ok) {
+      const data = await res.json() as any;
+      const info = { id: data.id ?? "", username: data.username ?? "" };
+      if (info.id) discordUserCache.set(owner, info);
+      return info;
+    }
+  } catch {}
+  return { id: "", username: "" };
+}
+
+async function sendGiroMessage(owner: string, token: string, channelId: string, command: string): Promise<boolean> {
+  const ok = await sendDiscordMessage(token, channelId, command);
+  if (ok) {
+    const [guildId, discordUser] = await Promise.all([
+      getGuildIdForChannel(token, channelId),
+      getDiscordUserInfo(token, owner),
+    ]);
+    pushActivity({
+      type: "giro",
+      guildId,
+      channelId,
+      discordUsername: discordUser.username,
+      discordUserId: discordUser.id,
+      botOwner: owner,
+      detail: command,
+    });
+  }
+  return ok;
+}
 
 type BotName = "autoClaim" | "autoGiro" | "autoKL" | "autoReact" | "autoSphere" | "autoSoul";
 const validBots: BotName[] = ["autoClaim", "autoGiro", "autoKL", "autoReact", "autoSphere", "autoSoul"];
@@ -78,7 +138,7 @@ async function startPerChannelGiro(username: string, configs: GiroChannelConfig[
     const run = async () => {
       try {
         const token = await getDiscordToken(username);
-        await sendDiscordMessage(token, cfg.channelId, cfg.command);
+        await sendGiroMessage(username, token, cfg.channelId, cfg.command);
       } catch (e: any) {
         console.error(`[Giro] Erro no canal ${cfg.channelId} de ${username}: ${e?.message}`);
       }
@@ -328,7 +388,7 @@ async function syncClaimReactBot(username: string) {
             const run = async () => {
               try {
                 for (const ch of giroChans) {
-                  await sendDiscordMessage(giroToken, ch, currentSettings.giroCommand);
+                  await sendGiroMessage(username, giroToken, ch, currentSettings.giroCommand);
                   await delay(800);
                 }
               } catch (e: any) {
@@ -371,7 +431,7 @@ async function syncClaimReactBot(username: string) {
         const run = async () => {
           try {
             for (const ch of giroChans) {
-              await sendDiscordMessage(giroToken, ch, newCmd);
+              await sendGiroMessage(username, giroToken, ch, newCmd);
               await delay(800);
             }
           } catch (e: any) {
@@ -399,6 +459,7 @@ async function syncClaimReactBot(username: string) {
 
   await startClaimReactBot(username, {
     token,
+    ownerUsername: username,
     claimChannelIds: claimChannels,
     reactChannelIds: reactChannels,
     sphereChannelIds: sphereChannels,
@@ -434,7 +495,7 @@ async function startBot(username: string, botName: BotName) {
       const run = async () => {
         try {
           const token = await getDiscordToken(username);
-          for (const ch of channels) { await sendDiscordMessage(token, ch, settings.giroCommand); await delay(800); }
+          for (const ch of channels) { await sendGiroMessage(username, token, ch, settings.giroCommand); await delay(800); }
         } catch (e: any) {
           console.error(`[Giro] Erro no loop de ${username}: ${e?.message}`);
         }
@@ -720,7 +781,7 @@ router.put("/bots/settings", async (req, res) => {
         const giroToken = await getDiscordToken(user.username);
         const run = async () => {
           try {
-            for (const ch of giroChans) { await sendDiscordMessage(giroToken, ch, newSettings.giroCommand); await delay(800); }
+            for (const ch of giroChans) { await sendGiroMessage(user.username, giroToken, ch, newSettings.giroCommand); await delay(800); }
           } catch (e: any) { console.error(`[Giro] Erro no loop: ${e?.message}`); }
         };
         run();

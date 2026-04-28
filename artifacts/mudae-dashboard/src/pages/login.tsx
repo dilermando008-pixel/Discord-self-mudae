@@ -30,7 +30,7 @@ export default function Login() {
       {
         onSuccess: (data: any) => {
           if (data.success) {
-            login(data.token || "", data.username || username, data.isAdmin ?? false);
+            login(data.token || "", data.username || username, data.isAdmin ?? false, data.isViewer ?? false, data.viewerGuildId ?? "");
             setLocation("/");
           } else {
             setErrorMsg(data.message || "Acesso negado.");
