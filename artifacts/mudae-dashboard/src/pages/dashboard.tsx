@@ -240,6 +240,11 @@ function BotCard({ bot, isActive, isLoading, settings, isSettingsLoading, queryC
 
   const [localGiroInterval, setLocalGiroInterval] = useState("40000");
   const [localGiroCommand, setLocalGiroCommand] = useState("$wa");
+  const [localGiroChannelConfigs, setLocalGiroChannelConfigs] = useState<Array<{ channelId: string; command: string; interval: number }>>([]);
+  const [newGiroCh, setNewGiroCh] = useState("");
+  const [newGiroCmd, setNewGiroCmd] = useState("$wa");
+  const [newGiroInt, setNewGiroInt] = useState("40000");
+  const [editingGiroIdx, setEditingGiroIdx] = useState<number | null>(null);
   const [localKlInterval, setLocalKlInterval] = useState("65000");
   const [localKlNumber, setLocalKlNumber] = useState("12000");
   const [localKlDelayArlp, setLocalKlDelayArlp] = useState("1500");
@@ -256,6 +261,7 @@ function BotCard({ bot, isActive, isLoading, settings, isSettingsLoading, queryC
     if (settings) {
       setLocalGiroInterval(String(settings.giroInterval ?? 40000));
       setLocalGiroCommand(settings.giroCommand ?? "$wa");
+      setLocalGiroChannelConfigs((settings as any).giroChannelConfigs ?? []);
       setLocalKlInterval(String(settings.klInterval ?? 65000));
       setLocalKlNumber(String(settings.klNumber ?? 12000));
       setLocalKlDelayArlp(String(settings.klDelayArlp ?? 1500));
@@ -345,12 +351,26 @@ function BotCard({ bot, isActive, isLoading, settings, isSettingsLoading, queryC
                   <p className="text-[11px] text-muted-foreground">Múltiplos canais separados por vírgula</p>
                 </div>
 
-                {/* Auto Giro: command + interval */}
+                {/* Auto Giro: global settings + multi-canal */}
                 {bot.id === "autoGiro" && (
                   <>
+                    {/* Modo ativo indicator */}
+                    {localGiroChannelConfigs.length > 0 ? (
+                      <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-purple-500/10 border border-purple-500/30 text-xs text-purple-300">
+                        <RotateCw className="w-3.5 h-3.5 shrink-0" />
+                        <span>Modo <strong>Multi-canal ativo</strong> — {localGiroChannelConfigs.length} canal(is) com configs individuais. As configurações globais abaixo são ignoradas.</span>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-secondary/40 border border-border/20 text-xs text-muted-foreground">
+                        <Settings2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>Modo <strong>Global ativo</strong> — todos os canais usam o mesmo comando e intervalo.</span>
+                      </div>
+                    )}
+
+                    {/* Configurações globais */}
                     <div className="space-y-1.5">
                       <label className="text-xs uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
-                        <Terminal className="w-3.5 h-3.5" /> Comando a enviar
+                        <Terminal className="w-3.5 h-3.5" /> Comando global
                       </label>
                       <div className="flex gap-2">
                         <Input value={localGiroCommand} onChange={(e) => setLocalGiroCommand(e.target.value)} className="font-mono text-sm h-8" placeholder="$wa" />
@@ -358,11 +378,11 @@ function BotCard({ bot, isActive, isLoading, settings, isSettingsLoading, queryC
                           {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                         </Button>
                       </div>
-                      <p className="text-[11px] text-muted-foreground">Ex: $wa, $w, $wg — o que será enviado no canal</p>
+                      <p className="text-[11px] text-muted-foreground">Ex: $wa, $w, $wg</p>
                     </div>
                     <div className="space-y-1.5">
                       <label className="text-xs uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5" /> Intervalo (ms)
+                        <Clock className="w-3.5 h-3.5" /> Intervalo global (ms)
                       </label>
                       <div className="flex gap-2">
                         <Input type="number" value={localGiroInterval} onChange={(e) => setLocalGiroInterval(e.target.value)} className="font-mono text-sm h-8" placeholder="40000" min={5000} />
@@ -370,7 +390,117 @@ function BotCard({ bot, isActive, isLoading, settings, isSettingsLoading, queryC
                           {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                         </Button>
                       </div>
-                      <p className="text-[11px] text-muted-foreground">Tempo entre cada giro em milissegundos</p>
+                      <p className="text-[11px] text-muted-foreground">Tempo em ms entre cada envio</p>
+                    </div>
+
+                    {/* Separador Multi-canal */}
+                    <div className="pt-1">
+                      <div className="flex items-center gap-2 mb-3">
+                        <div className="h-px flex-1 bg-border/30" />
+                        <span className="text-[10px] uppercase tracking-widest text-purple-400 font-display flex items-center gap-1">
+                          <Sparkles className="w-3 h-3" /> Multi-canal
+                        </span>
+                        <div className="h-px flex-1 bg-border/30" />
+                      </div>
+                      <p className="text-[11px] text-muted-foreground mb-3">Configure um comando e intervalo diferente para cada canal. Quando há entradas aqui, o modo global é ignorado.</p>
+
+                      {/* Lista de configs por canal */}
+                      {localGiroChannelConfigs.length > 0 && (
+                        <div className="space-y-1.5 mb-3">
+                          {localGiroChannelConfigs.map((cfg, idx) => (
+                            <div key={idx} className="group flex items-center gap-2 p-2 rounded-lg bg-background/40 border border-border/30 hover:border-purple-500/30 transition-colors">
+                              {editingGiroIdx === idx ? (
+                                <>
+                                  <Hash className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                                  <Input
+                                    value={cfg.channelId}
+                                    onChange={(e) => setLocalGiroChannelConfigs(prev => prev.map((c, i) => i === idx ? { ...c, channelId: e.target.value } : c))}
+                                    className="font-mono text-xs h-7 flex-1"
+                                    placeholder="ID do canal"
+                                  />
+                                  <Input
+                                    value={cfg.command}
+                                    onChange={(e) => setLocalGiroChannelConfigs(prev => prev.map((c, i) => i === idx ? { ...c, command: e.target.value } : c))}
+                                    className="font-mono text-xs h-7 w-20"
+                                    placeholder="$wa"
+                                  />
+                                  <Input
+                                    type="number"
+                                    value={cfg.interval}
+                                    onChange={(e) => setLocalGiroChannelConfigs(prev => prev.map((c, i) => i === idx ? { ...c, interval: Number(e.target.value) } : c))}
+                                    className="font-mono text-xs h-7 w-24"
+                                    placeholder="40000"
+                                    min={5000}
+                                  />
+                                  <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-green-400" onClick={() => setEditingGiroIdx(null)}>
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                  </Button>
+                                </>
+                              ) : (
+                                <>
+                                  <Hash className="w-3 h-3 text-muted-foreground/50 shrink-0" />
+                                  <span className="font-mono text-xs text-foreground/80 flex-1 truncate">{cfg.channelId}</span>
+                                  <span className="font-mono text-xs text-purple-300 bg-purple-500/10 px-1.5 py-0.5 rounded shrink-0">{cfg.command}</span>
+                                  <span className="font-mono text-xs text-cyan-400 bg-cyan-500/10 px-1.5 py-0.5 rounded shrink-0">{cfg.interval}ms</span>
+                                  <button className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-foreground" onClick={() => setEditingGiroIdx(idx)}>
+                                    <Settings2 className="w-3 h-3" />
+                                  </button>
+                                  <button className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-red-400" onClick={() => setLocalGiroChannelConfigs(prev => prev.filter((_, i) => i !== idx))}>
+                                    <Trash2 className="w-3 h-3" />
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Formulário para adicionar */}
+                      <div className="flex gap-2 flex-wrap">
+                        <div className="flex items-center gap-1 flex-1 min-w-[140px]">
+                          <Hash className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                          <Input value={newGiroCh} onChange={(e) => setNewGiroCh(e.target.value)} className="font-mono text-xs h-7" placeholder="ID do canal" />
+                        </div>
+                        <Input value={newGiroCmd} onChange={(e) => setNewGiroCmd(e.target.value)} className="font-mono text-xs h-7 w-20" placeholder="$wa" />
+                        <Input type="number" value={newGiroInt} onChange={(e) => setNewGiroInt(e.target.value)} className="font-mono text-xs h-7 w-24" placeholder="40000" min={5000} />
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 gap-1 text-purple-400 border-purple-500/30 hover:bg-purple-500/10"
+                          onClick={() => {
+                            if (!newGiroCh.trim() || !newGiroCmd.trim() || !newGiroInt) return;
+                            setLocalGiroChannelConfigs(prev => [...prev, { channelId: newGiroCh.trim(), command: newGiroCmd.trim(), interval: Number(newGiroInt) }]);
+                            setNewGiroCh(""); setNewGiroCmd("$wa"); setNewGiroInt("40000");
+                          }}
+                          disabled={!newGiroCh.trim()}
+                        >
+                          <Plus className="w-3 h-3" /> Adicionar
+                        </Button>
+                      </div>
+
+                      {/* Botão salvar multi-giro */}
+                      <div className="flex gap-2 mt-3">
+                        <Button
+                          size="sm"
+                          className="gap-1.5 h-8"
+                          onClick={() => save({ giroChannelConfigs: localGiroChannelConfigs } as any)}
+                          disabled={isSaving}
+                        >
+                          {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                          Salvar Multi-canal ({localGiroChannelConfigs.length})
+                        </Button>
+                        {localGiroChannelConfigs.length > 0 && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="gap-1.5 h-8 text-muted-foreground hover:text-red-400"
+                            onClick={() => { setLocalGiroChannelConfigs([]); save({ giroChannelConfigs: [] } as any); }}
+                            disabled={isSaving}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" /> Limpar (volta modo global)
+                          </Button>
+                        )}
+                      </div>
                     </div>
                   </>
                 )}

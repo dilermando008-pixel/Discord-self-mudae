@@ -24,9 +24,24 @@ interface BotChannels {
   autoSoulWish: string;
 }
 
+export interface GiroChannelConfig {
+  channelId: string;
+  command: string;
+  interval: number;
+}
+
+function parseGiroChannelConfigs(raw: string): GiroChannelConfig[] {
+  try {
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return [];
+    return arr.filter((x: any) => x?.channelId && x?.command && x?.interval > 0);
+  } catch { return []; }
+}
+
 interface BotSettings {
   giroInterval: number;
   giroCommand: string;
+  giroChannelConfigs: GiroChannelConfig[];
   klInterval: number;
   klNumber: number;
   klDelayArlp: number;
@@ -41,10 +56,38 @@ interface BotSettings {
 }
 
 const userIntervals = new Map<string, Partial<Record<BotName, NodeJS.Timeout>>>();
+const perChannelGiroIntervals = new Map<string, Map<string, NodeJS.Timeout>>();
 
 function getUserIntervals(username: string): Partial<Record<BotName, NodeJS.Timeout>> {
   if (!userIntervals.has(username)) userIntervals.set(username, {});
   return userIntervals.get(username)!;
+}
+
+function stopPerChannelGiro(username: string) {
+  const map = perChannelGiroIntervals.get(username);
+  if (map) { map.forEach(t => clearInterval(t)); map.clear(); }
+}
+
+async function startPerChannelGiro(username: string, configs: GiroChannelConfig[]) {
+  stopPerChannelGiro(username);
+  if (!configs.length) return;
+  const map = new Map<string, NodeJS.Timeout>();
+  perChannelGiroIntervals.set(username, map);
+
+  for (const cfg of configs) {
+    const run = async () => {
+      try {
+        const token = await getDiscordToken(username);
+        await sendDiscordMessage(token, cfg.channelId, cfg.command);
+      } catch (e: any) {
+        console.error(`[Giro] Erro no canal ${cfg.channelId} de ${username}: ${e?.message}`);
+      }
+    };
+    run();
+    map.set(cfg.channelId, setInterval(() => { run(); }, cfg.interval));
+    console.log(`[Giro] Canal ${cfg.channelId} → "${cfg.command}" a cada ${cfg.interval}ms`);
+  }
+  console.log(`[Giro] Multi-canal iniciado para ${username} (${configs.length} canais)`);
 }
 
 function delay(ms: number) {
@@ -85,7 +128,7 @@ async function getDbSettings(username: string): Promise<BotSettings> {
   const s = rows[0];
   if (!s) {
     return {
-      giroInterval: 40000, giroCommand: "$wa", klInterval: 65000, klNumber: 12000,
+      giroInterval: 40000, giroCommand: "$wa", giroChannelConfigs: [], klInterval: 65000, klNumber: 12000,
       klDelayArlp: 1500, klDelayReenvio: 1500, wishlist: "", autoDk: true,
       kakeraTypes: "kakera,kakeraY,kakeraO,kakeraR,kakeraW,kakeraP,kakeraB,kakeraT,kakeraG,kakeraL",
       autoSoulWishlist: "",
@@ -97,6 +140,7 @@ async function getDbSettings(username: string): Promise<BotSettings> {
   return {
     giroInterval: s.giroInterval,
     giroCommand: s.giroCommand,
+    giroChannelConfigs: parseGiroChannelConfigs(s.giroChannelConfigs),
     klInterval: s.klInterval,
     klNumber: s.klNumber,
     klDelayArlp: s.klDelayArlp,
@@ -152,6 +196,7 @@ function stopBotInterval(username: string, botName: BotName) {
     clearInterval(intervals[botName]!);
     delete intervals[botName];
   }
+  if (botName === "autoGiro") stopPerChannelGiro(username);
 }
 
 // Gerencia o ClaimReactBot combinado (autoClaim + autoReact compartilham o mesmo cliente Discord)
@@ -271,25 +316,28 @@ async function syncClaimReactBot(username: string) {
       if (cmd === "start") {
         st.autoGiro = true;
         await saveDbStatus(username, st);
-        // Inicia o intervalo diretamente sem recriar o ClaimReactBot
         const currentSettings = await getDbSettings(username);
-        const giroChans = getChannels(currentSettings.channels.autoGiro);
-        if (giroChans.length) {
-          const intervals = getUserIntervals(username);
-          stopBotInterval(username, "autoGiro");
-          const giroToken = await getDiscordToken(username);
-          const run = async () => {
-            try {
-              for (const ch of giroChans) {
-                await sendDiscordMessage(giroToken, ch, currentSettings.giroCommand);
-                await delay(800);
+        stopBotInterval(username, "autoGiro");
+        if (currentSettings.giroChannelConfigs.length > 0) {
+          await startPerChannelGiro(username, currentSettings.giroChannelConfigs);
+        } else {
+          const giroChans = getChannels(currentSettings.channels.autoGiro);
+          if (giroChans.length) {
+            const intervals = getUserIntervals(username);
+            const giroToken = await getDiscordToken(username);
+            const run = async () => {
+              try {
+                for (const ch of giroChans) {
+                  await sendDiscordMessage(giroToken, ch, currentSettings.giroCommand);
+                  await delay(800);
+                }
+              } catch (e: any) {
+                console.error(`[Giro] Erro no loop de ${username}: ${e?.message}`);
               }
-            } catch (e: any) {
-              console.error(`[Giro] Erro no loop de ${username}: ${e?.message}`);
-            }
-          };
-          run();
-          intervals["autoGiro"] = setInterval(() => { run(); }, currentSettings.giroInterval);
+            };
+            run();
+            intervals["autoGiro"] = setInterval(() => { run(); }, currentSettings.giroInterval);
+          }
         }
         console.log(`[SelfCommand] Auto Giro LIGADO para ${username}`);
         return { active: true };
@@ -376,19 +424,25 @@ async function startBot(username: string, botName: BotName) {
   stopBotInterval(username, botName);
 
   if (botName === "autoGiro") {
-    const channels = getChannels(settings.channels.autoGiro);
-    if (!channels.length) { console.warn(`[Giro] Nenhum canal configurado para ${username}`); return; }
-    const run = async () => {
-      try {
-        const token = await getDiscordToken(username);
-        for (const ch of channels) { await sendDiscordMessage(token, ch, settings.giroCommand); await delay(800); }
-      } catch (e: any) {
-        console.error(`[Giro] Erro no loop de ${username}: ${e?.message}`);
-      }
-    };
-    run();
-    intervals[botName] = setInterval(() => { run(); }, settings.giroInterval);
-    console.log(`[Giro] Iniciado para ${username}`);
+    if (settings.giroChannelConfigs.length > 0) {
+      // Modo multi-canal: cada canal tem seu próprio comando e intervalo
+      await startPerChannelGiro(username, settings.giroChannelConfigs);
+    } else {
+      // Modo global: todos os canais usam o mesmo comando e intervalo
+      const channels = getChannels(settings.channels.autoGiro);
+      if (!channels.length) { console.warn(`[Giro] Nenhum canal configurado para ${username}`); return; }
+      const run = async () => {
+        try {
+          const token = await getDiscordToken(username);
+          for (const ch of channels) { await sendDiscordMessage(token, ch, settings.giroCommand); await delay(800); }
+        } catch (e: any) {
+          console.error(`[Giro] Erro no loop de ${username}: ${e?.message}`);
+        }
+      };
+      run();
+      intervals[botName] = setInterval(() => { run(); }, settings.giroInterval);
+      console.log(`[Giro] Iniciado para ${username}`);
+    }
     // Garante que o ClaimReactBot (listener de !1/!2) esteja rodando
     await syncClaimReactBot(username);
   }
@@ -625,6 +679,7 @@ router.put("/bots/settings", async (req, res) => {
   const update: Partial<typeof userBotSettingsTable.$inferInsert> = {};
   if (body.giroInterval !== undefined) update.giroInterval = body.giroInterval;
   if (body.giroCommand !== undefined) update.giroCommand = body.giroCommand;
+  if (body.giroChannelConfigs !== undefined) update.giroChannelConfigs = JSON.stringify(body.giroChannelConfigs);
   if (body.klInterval !== undefined) update.klInterval = body.klInterval;
   if (body.klNumber !== undefined) update.klNumber = body.klNumber;
   if (body.klDelayArlp !== undefined) update.klDelayArlp = body.klDelayArlp;
@@ -650,10 +705,33 @@ router.put("/bots/settings", async (req, res) => {
     await db.update(userBotSettingsTable).set(update).where(eq(userBotSettingsTable.username, user.username));
   }
 
-  // Atualiza o ClaimReactBot se estiver ativo com os novos settings
   const status = await getDbStatus(user.username);
+  const newSettings = await getDbSettings(user.username);
+
+  // Reinicia o giro se estiver ativo e alguma config de giro mudou
+  if (status.autoGiro && (body.giroChannelConfigs !== undefined || body.giroInterval !== undefined || body.giroCommand !== undefined || body.channels?.autoGiro !== undefined)) {
+    stopBotInterval(user.username, "autoGiro");
+    if (newSettings.giroChannelConfigs.length > 0) {
+      await startPerChannelGiro(user.username, newSettings.giroChannelConfigs);
+    } else {
+      const giroChans = getChannels(newSettings.channels.autoGiro);
+      if (giroChans.length) {
+        const giroIntervals = getUserIntervals(user.username);
+        const giroToken = await getDiscordToken(user.username);
+        const run = async () => {
+          try {
+            for (const ch of giroChans) { await sendDiscordMessage(giroToken, ch, newSettings.giroCommand); await delay(800); }
+          } catch (e: any) { console.error(`[Giro] Erro no loop: ${e?.message}`); }
+        };
+        run();
+        giroIntervals["autoGiro"] = setInterval(() => { run(); }, newSettings.giroInterval);
+      }
+    }
+    console.log(`[Giro] Reiniciado para ${user.username} após mudança de configuração`);
+  }
+
+  // Atualiza o ClaimReactBot se estiver ativo
   if (status.autoClaim || status.autoReact || status.autoSphere) {
-    const newSettings = await getDbSettings(user.username);
     await updateClaimReactBotConfig(user.username, {
       wishlist: newSettings.wishlist,
       kakeraTypes: newSettings.kakeraTypes.split(",").map((k) => k.trim()).filter(Boolean),

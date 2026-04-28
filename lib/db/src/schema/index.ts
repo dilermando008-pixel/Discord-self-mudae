@@ -26,6 +26,7 @@ export const userBotSettingsTable = pgTable("user_bot_settings", {
   username: text("username").primaryKey().references(() => usersTable.username, { onDelete: "cascade" }),
   giroInterval: integer("giro_interval").notNull().default(40000),
   giroCommand: text("giro_command").notNull().default("$wa"),
+  giroChannelConfigs: text("giro_channel_configs").notNull().default("[]"),
   klInterval: integer("kl_interval").notNull().default(65000),
   klNumber: integer("kl_number").notNull().default(12000),
   klDelayArlp: integer("kl_delay_arlp").notNull().default(1500),
