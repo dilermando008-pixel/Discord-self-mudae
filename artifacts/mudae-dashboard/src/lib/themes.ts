@@ -1,4 +1,4 @@
-export type ThemeId = "kirito" | "asuna" | "sinon" | "alice" | "yuuki" | "eugeo" | "arisu" | "delta" | "maomao" | "aqua" | "rimuru" | "itsuki";
+export type ThemeId = "kirito" | "asuna" | "sinon" | "alice" | "yuuki" | "eugeo" | "arisu" | "delta" | "maomao" | "aqua" | "rimuru" | "itsuki" | "ai-ohto";
 
 export interface CharacterTheme {
   id: ThemeId;
@@ -275,9 +275,30 @@ export const THEMES: Record<ThemeId, CharacterTheme> = {
     headerGlow: "bg-[hsl(4,82%,62%,0.10)]",
     sideGlow: "bg-[hsl(4,82%,62%,0.06)]",
   },
+  "ai-ohto": {
+    id: "ai-ohto",
+    name: "Ai Ohto",
+    title: "A Garota que Deseja",
+    description: "Ai Ohto, a garota com o olho mágico que enxerga os desejos ocultos. Moletom amarelo, céu azul — e um coração mais livre do que parece.",
+    image: "ai-ohto.jpg",
+    bgImage: "bg-ai-ohto.jpg",
+    primary: "48 95% 52%",
+    accent: "205 82% 62%",
+    background: "218 30% 3%",
+    secondary: "218 30% 9%",
+    border: "218 28% 14%",
+    glowColor: "rgba(230, 185, 20, 0.38)",
+    accentGlow: "rgba(40, 155, 230, 0.30)",
+    bgGradient: `radial-gradient(ellipse 80% 40% at 50% -5%, hsl(48 95% 52% / 0.14) 0%, transparent 70%),
+      radial-gradient(ellipse 50% 30% at 100% 100%, hsl(205 82% 62% / 0.07) 0%, transparent 60%),
+      linear-gradient(180deg, hsl(218 30% 3%) 0%, hsl(220 32% 2%) 100%)`,
+    particleColor: "hsl(48 95% 52% / 0.4)",
+    headerGlow: "bg-[hsl(48,95%,52%,0.10)]",
+    sideGlow: "bg-[hsl(48,95%,52%,0.06)]",
+  },
 };
 
-export const THEME_ORDER: ThemeId[] = ["kirito", "asuna", "sinon", "alice", "yuuki", "eugeo", "arisu", "delta", "maomao", "aqua", "rimuru", "itsuki"];
+export const THEME_ORDER: ThemeId[] = ["kirito", "asuna", "sinon", "alice", "yuuki", "eugeo", "arisu", "delta", "maomao", "aqua", "rimuru", "itsuki", "ai-ohto"];
 
 export function applyTheme(theme: CharacterTheme) {
   const root = document.documentElement;
