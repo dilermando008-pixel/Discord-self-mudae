@@ -1,5 +1,4 @@
 uploads = []
-outputs = []
 
 [[generated]]
 id = "gtYnCDet51t-NN439YaG_"
@@ -144,3 +143,9 @@ id = "OhgtrdBhFZYLmc5I53Y8I"
 uri = "file://artifacts/mudae-dashboard/public/images/bg-itsuki.png"
 type = "image"
 title = "itsuki japanese city bg"
+
+[[outputs]]
+id = "ThoRH1EQGx4qLH8MEsKyX"
+uri = "file://claimReactBot.zip"
+type = "unspecified"
+title = "claimReactBot.zip"
