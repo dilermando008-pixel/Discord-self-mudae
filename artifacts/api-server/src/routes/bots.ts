@@ -12,6 +12,33 @@ import { pushActivity } from "../lib/activityLog";
 const router = Router();
 const startTime = Date.now();
 
+// ── Endpoint interno (sem auth de usuário, usa chave secreta) ────────────────
+const INTERNAL_SECRET = process.env["INTERNAL_SECRET"] ?? "mudae-internal-2026";
+
+router.post("/bots/internal/toggle", async (req, res) => {
+  if (req.headers["x-internal-secret"] !== INTERNAL_SECRET) {
+    return res.status(403).json({ error: "Proibido" });
+  }
+  const { username, bot, enable } = req.body as { username: string; bot: string; enable: boolean };
+  if (!username || !bot || typeof enable !== "boolean") {
+    return res.status(400).json({ error: "Parâmetros inválidos" });
+  }
+  if (!validBots.includes(bot as BotName)) {
+    return res.status(400).json({ error: `Bot '${bot}' inválido` });
+  }
+  await ensureUserRows(username);
+  const status = await getDbStatus(username);
+  status[bot as BotName] = enable;
+  await saveDbStatus(username, status);
+  if (enable) {
+    await startBot(username, bot as BotName);
+  } else {
+    await stopBot(username, bot as BotName);
+  }
+  console.log(`[Internal] ${username}/${bot}: ${enable ? "ATIVADO" : "DESATIVADO"}`);
+  return res.json({ ok: true, bot, enable });
+});
+
 // Cache channelId → guildId para log de atividade
 const channelGuildCache = new Map<string, string>();
 

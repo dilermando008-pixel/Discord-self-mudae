@@ -62,33 +62,23 @@ export async function saveSettings(username: string, patch: Partial<typeof userB
   await db.update(userBotSettingsTable).set(patch).where(eq(userBotSettingsTable.username, username));
 }
 
-// ── Toggle bot via API HTTP (garante que o bot em memória seja atualizado) ───
+const INTERNAL_SECRET = process.env["INTERNAL_SECRET"] ?? "mudae-internal-2026";
+
+// ── Toggle bot via endpoint interno (sem depender de conta de usuário) ────────
 export async function toggleBot(username: string, bot: string, enable: boolean) {
-  // Mapa de bot name → coluna no DB
-  const colMap: Record<string, keyof typeof userBotStatusTable.$inferInsert> = {
-    autoGiro: "autoGiro",
-    autoClaim: "autoClaim",
-    autoKL: "autoKL",
-    autoReact: "autoReact",
-    autoSphere: "autoSphere",
-    autoSoul: "autoSoul",
-  };
-  const col = colMap[bot];
-  if (!col) throw new Error(`Bot desconhecido: ${bot}`);
-
-  await db.update(userBotStatusTable).set({ [col]: enable }).where(eq(userBotStatusTable.username, username));
-
-  // Notifica o api-server para atualizar o loop em memória (melhor esforço)
-  try {
-    const token = await getApiToken();
-    await fetch(`${API_URL}/api/bots/toggle`, {
-      method: "POST",
-      headers: authHeader(token),
-      body: JSON.stringify({ username, bot, enable }),
-    });
-  } catch {
-    // Ignora se o api-server não estiver disponível — DB já foi atualizado
+  const res = await fetch(`${API_URL}/api/bots/internal/toggle`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-internal-secret": INTERNAL_SECRET,
+    },
+    body: JSON.stringify({ username, bot, enable }),
+  });
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(`Toggle falhou: ${err}`);
   }
+  return res.json();
 }
 
 export async function saveConfig(username: string, key: string, value: string) {

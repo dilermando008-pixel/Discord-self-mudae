@@ -1,16 +1,11 @@
 import {
   SlashCommandBuilder,
   ChatInputCommandInteraction,
-  ModalBuilder,
-  TextInputBuilder,
-  TextInputStyle,
-  ActionRowBuilder,
   EmbedBuilder,
-  ModalActionRowComponentBuilder,
   ApplicationIntegrationType,
   InteractionContextType,
 } from "discord.js";
-import { createUser, getUser } from "../lib/api";
+import { createUser, getUser, saveToken } from "../lib/api";
 
 export const treeCommand = new SlashCommandBuilder()
   .setName("tree")
@@ -25,7 +20,6 @@ export const treeCommand = new SlashCommandBuilder()
   );
 
 export async function treeHandler(interaction: ChatInputCommandInteraction) {
-  // Só o Ban pode criar perfis
   if (!isAuthorized(interaction.user.id)) {
     await interaction.reply({ content: "❌ Apenas o dono do sistema pode criar perfis.", ephemeral: true });
     return;
@@ -36,19 +30,30 @@ export async function treeHandler(interaction: ChatInputCommandInteraction) {
 
   await interaction.deferReply({ ephemeral: true });
 
+  // 1. Valida o token contra a API do Discord
   try {
-    // Verifica se já existe
+    const res = await fetch("https://discord.com/api/v10/users/@me", {
+      headers: { Authorization: token, "User-Agent": "Mozilla/5.0" },
+    });
+    if (!res.ok) {
+      await interaction.editReply({ content: "❌ Token inválido — a conta Discord não foi reconhecida." });
+      return;
+    }
+    const me = await res.json() as { username?: string; id?: string };
+    if (!me.id) {
+      await interaction.editReply({ content: "❌ Token inválido — não foi possível identificar a conta." });
+      return;
+    }
+
+    // 2. Verifica se perfil já existe
     const existing = await getUser(nome);
     if (existing) {
       await interaction.editReply({ content: `⚠️ Perfil \`${nome}\` já existe.` });
       return;
     }
 
-    // Cria conta no DB
+    // 3. Cria conta e salva token
     await createUser(nome, "");
-
-    // Salva o token Discord da alt via API
-    const { saveToken } = await import("../lib/api");
     await saveToken(nome, token);
 
     const embed = new EmbedBuilder()
@@ -56,8 +61,8 @@ export async function treeHandler(interaction: ChatInputCommandInteraction) {
       .setTitle("✅ Perfil Criado")
       .addFields(
         { name: "Nome", value: `\`${nome}\``, inline: true },
-        { name: "Token", value: `\`${token.slice(0, 20)}…\``, inline: true },
-        { name: "Próximo passo", value: "Use `/system` para configurar canais, kakera e ligar os bots." }
+        { name: "Conta Discord", value: `\`${me.username ?? "?"}\``, inline: true },
+        { name: "Próximo passo", value: "Use `/system` para configurar canais e ligar os bots." }
       )
       .setTimestamp();
 
@@ -67,10 +72,8 @@ export async function treeHandler(interaction: ChatInputCommandInteraction) {
   }
 }
 
-// ── Autorização: só o usuário Ban (dono) pode usar ───────────────────────────
-// O ID do dono é definido via env var OWNER_DISCORD_ID ou aceita todos (modo dev)
 function isAuthorized(userId: string): boolean {
   const ownerId = process.env["OWNER_DISCORD_ID"];
-  if (!ownerId) return true; // modo dev: qualquer um
+  if (!ownerId) return true;
   return userId === ownerId;
 }

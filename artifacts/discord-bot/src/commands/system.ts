@@ -172,11 +172,15 @@ export async function modalHandler(interaction: ModalSubmitInteraction) {
 
   await interaction.deferUpdate();
 
+  // customId: system:channel:botKey:username  → botKey = rest[0], username = rest[1..]
+  // customId: system:giro:username            → username = rest[0..]
+  // customId: system:kakera:username          → username = rest[0..]
+  const channelUsername = action === "channel" ? rest.slice(1).join(":") : username;
+
   try {
     if (action === "channel") {
       const botKey = rest[0];
       const channelRaw = interaction.fields.getTextInputValue("channel_id").trim();
-      // Limpa menções <#id> → extrai só o id
       const channelId = channelRaw.replace(/[<#>]/g, "").trim();
       const fieldMap: Record<string, string> = {
         autoGiro: "channelAutoGiro",
@@ -188,7 +192,7 @@ export async function modalHandler(interaction: ModalSubmitInteraction) {
       };
       const field = fieldMap[botKey];
       if (field) {
-        await saveSettings(username, { [field]: channelId } as any);
+        await saveSettings(channelUsername, { [field]: channelId } as any);
       }
     }
 
@@ -212,7 +216,6 @@ export async function modalHandler(interaction: ModalSubmitInteraction) {
       const intervalRaw = interaction.fields.getTextInputValue("giro_interval").trim();
       const channel = interaction.fields.getTextInputValue("giro_channel").trim().replace(/[<#>]/g, "");
       const interval = parseInt(intervalRaw) * 1000 || 40000;
-      // Salva como giroChannelConfigs (multi-canal)
       const configs = [{ channelId: channel, command: cmd, interval }];
       await saveSettings(username, {
         giroCommand: cmd,
@@ -236,7 +239,8 @@ export async function modalHandler(interaction: ModalSubmitInteraction) {
     console.error("[Modal] Erro:", e?.message);
   }
 
-  await interaction.editReply(await buildProfilePanel(username));
+  const panelUsername = action === "channel" ? channelUsername : username;
+  await interaction.editReply(await buildProfilePanel(panelUsername));
 }
 
 // ── Constrói o painel de um perfil ───────────────────────────────────────────
