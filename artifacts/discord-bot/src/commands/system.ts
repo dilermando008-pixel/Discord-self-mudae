@@ -15,12 +15,16 @@ import {
   ComponentType,
   ModalActionRowComponentBuilder,
   StringSelectMenuOptionBuilder,
+  ApplicationIntegrationType,
+  InteractionContextType,
 } from "discord.js";
 import { getAllUsers, getSettings, getStatus, saveSettings, toggleBot } from "../lib/api";
 
 export const systemCommand = new SlashCommandBuilder()
   .setName("system")
-  .setDescription("Controla e configura os bots (canais, kakera, ligar/desligar)");
+  .setDescription("Controla e configura os bots (canais, kakera, ligar/desligar)")
+  .setIntegrationTypes(ApplicationIntegrationType.UserInstall, ApplicationIntegrationType.GuildInstall)
+  .setContexts(InteractionContextType.Guild, InteractionContextType.BotDM, InteractionContextType.PrivateChannel);
 
 // ── Estado em memória por interação (ephemeral, não persistido) ──────────────
 const sessionProfile = new Map<string, string>(); // userId → username selecionado

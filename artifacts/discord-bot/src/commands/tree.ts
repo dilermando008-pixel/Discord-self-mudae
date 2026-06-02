@@ -7,12 +7,16 @@ import {
   ActionRowBuilder,
   EmbedBuilder,
   ModalActionRowComponentBuilder,
+  ApplicationIntegrationType,
+  InteractionContextType,
 } from "discord.js";
 import { createUser, getUser } from "../lib/api";
 
 export const treeCommand = new SlashCommandBuilder()
   .setName("tree")
   .setDescription("Cria um novo perfil de alt (conta selfbot)")
+  .setIntegrationTypes(ApplicationIntegrationType.UserInstall, ApplicationIntegrationType.GuildInstall)
+  .setContexts(InteractionContextType.Guild, InteractionContextType.BotDM, InteractionContextType.PrivateChannel)
   .addStringOption((o) =>
     o.setName("nome").setDescription("Nome do perfil (ex: bandidottz3)").setRequired(true)
   )
