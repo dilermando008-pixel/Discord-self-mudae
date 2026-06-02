@@ -92,15 +92,10 @@ export async function saveConfig(username: string, key: string, value: string) {
 }
 
 export async function saveToken(username: string, discordToken: string) {
-  const token = await getApiToken();
-  const res = await fetch(`${API_URL}/api/config/token`, {
-    method: "POST",
-    headers: authHeader(token),
-    body: JSON.stringify({ username, token: discordToken }),
-  });
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`Save token falhou: ${err}`);
+  const existing = await db.select().from(userConfigsTable).where(eq(userConfigsTable.username, username));
+  if (existing.length) {
+    await db.update(userConfigsTable).set({ userKey: discordToken }).where(eq(userConfigsTable.username, username));
+  } else {
+    await db.insert(userConfigsTable).values({ username, userKey: discordToken });
   }
-  return res.json();
 }
