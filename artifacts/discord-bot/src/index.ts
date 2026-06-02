@@ -48,7 +48,7 @@ client.on("interactionCreate", async (interaction) => {
       await componentHandler(interaction);
     }
   } catch (e: any) {
-    console.error("[Bot] Erro no handler:", e?.message);
+    console.error("[Bot] Erro no handler:", e?.message, "\n", e?.stack);
   }
 });
 

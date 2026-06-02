@@ -1,0 +1,2 @@
+- [Discord.js TextInput label limit](discord-label-limit.md) — setLabel() lança "Invalid string length" se label > 45 chars; verificar sempre.
+- [Api-server sync loop](api-sync-loop.md) — bot escreve toggle direto no DB; api-server detecta via polling (5s) e inicia/para bots.

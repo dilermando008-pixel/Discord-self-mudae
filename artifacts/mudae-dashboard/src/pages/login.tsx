@@ -21,8 +21,8 @@ export default function Login() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg("");
-    if (!username || !password) {
-      setErrorMsg("Preencha usuário e senha.");
+    if (!username) {
+      setErrorMsg("Preencha o usuário.");
       return;
     }
     mutate(

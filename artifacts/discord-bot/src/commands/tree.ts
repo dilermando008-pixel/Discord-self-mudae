@@ -17,6 +17,9 @@ export const treeCommand = new SlashCommandBuilder()
   )
   .addStringOption((o) =>
     o.setName("token").setDescription("Token Discord da conta selfbot").setRequired(true)
+  )
+  .addStringOption((o) =>
+    o.setName("senha").setDescription("Senha para login no dashboard (deixe vazio para sem senha)").setRequired(false)
   );
 
 export async function treeHandler(interaction: ChatInputCommandInteraction) {
@@ -27,6 +30,7 @@ export async function treeHandler(interaction: ChatInputCommandInteraction) {
 
   const nome = interaction.options.getString("nome", true).trim();
   const token = interaction.options.getString("token", true).trim();
+  const senha = interaction.options.getString("senha")?.trim() ?? "";
 
   await interaction.deferReply({ ephemeral: true });
 
@@ -53,7 +57,7 @@ export async function treeHandler(interaction: ChatInputCommandInteraction) {
     }
 
     // 3. Cria conta e salva token
-    await createUser(nome, "");
+    await createUser(nome, senha);
     await saveToken(nome, token);
 
     const embed = new EmbedBuilder()

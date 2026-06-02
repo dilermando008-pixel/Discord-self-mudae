@@ -599,6 +599,34 @@ async function restoreActiveBots() {
 
 restoreActiveBots();
 
+// ── Loop de sincronização: verifica o banco a cada 5s e inicia/para bots ────
+async function syncBotStates(): Promise<void> {
+  try {
+    const allUsers = await db.select({ username: usersTable.username }).from(usersTable);
+    for (const user of allUsers) {
+      const status = await getDbStatus(user.username);
+      const intervals = getUserIntervals(user.username);
+      for (const botName of validBots) {
+        const shouldRun = status[botName];
+        const perChanMap = perChannelGiroIntervals.get(user.username);
+        const isRunning = !!intervals[botName] || (botName === "autoGiro" && (perChanMap?.size ?? 0) > 0);
+        if (shouldRun && !isRunning) {
+          console.log(`[Sync] Iniciando ${botName} para ${user.username}`);
+          await startBot(user.username, botName).catch((e: any) =>
+            console.error(`[Sync] Erro ao iniciar ${botName} para ${user.username}: ${e?.message}`)
+          );
+        } else if (!shouldRun && isRunning) {
+          await stopBot(user.username, botName).catch(() => {});
+        }
+      }
+    }
+  } catch (e: any) {
+    console.error(`[Sync] Erro no polling: ${e?.message}`);
+  }
+}
+
+setInterval(() => { syncBotStates().catch(() => {}); }, 5000);
+
 // ── Controle global (para o Admin Controller Bot) ──────────────────────────
 
 async function startAllBotsForAllUsers(): Promise<void> {

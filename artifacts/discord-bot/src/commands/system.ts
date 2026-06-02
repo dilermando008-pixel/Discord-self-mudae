@@ -18,7 +18,7 @@ import {
   ApplicationIntegrationType,
   InteractionContextType,
 } from "discord.js";
-import { getAllUsers, getSettings, getStatus, saveSettings, toggleBot } from "../lib/api";
+import { getAllUsers, getSettings, getStatus, saveSettings, toggleBot, setPassword } from "../lib/api";
 
 export const systemCommand = new SlashCommandBuilder()
   .setName("system")
@@ -140,6 +140,13 @@ export async function componentHandler(
       return;
     }
 
+    // Abre modal de senha
+    if (action === "set_password") {
+      const modal = buildPasswordModal(username);
+      await interaction.showModal(modal);
+      return;
+    }
+
     // Voltar para seleção de perfil
     if (action === "back") {
       const users = await getAllUsers();
@@ -234,6 +241,11 @@ export async function modalHandler(interaction: ModalSubmitInteraction) {
         klNumber: parseInt(numberRaw) || 12000,
         klInterval: parseInt(intervalRaw) * 1000 || 65000,
       });
+    }
+
+    if (action === "password") {
+      const pw = interaction.fields.getTextInputValue("new_password").trim();
+      await setPassword(username, pw);
     }
   } catch (e: any) {
     console.error("[Modal] Erro:", e?.message);
@@ -363,6 +375,14 @@ async function buildProfilePanel(username: string) {
       .setLabel("📡 Canal Claim")
       .setStyle(ButtonStyle.Secondary),
     new ButtonBuilder()
+      .setCustomId(`system:set_password:${username}`)
+      .setLabel("🔑 Senha")
+      .setStyle(ButtonStyle.Secondary),
+  );
+
+  // Linha 4: Navegação
+  const row4 = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder()
       .setCustomId(`system:back:`)
       .setLabel("◀ Voltar")
       .setStyle(ButtonStyle.Secondary),
@@ -371,7 +391,7 @@ async function buildProfilePanel(username: string) {
   return {
     content: "",
     embeds: [embed],
-    components: [row1, row2, row3],
+    components: [row1, row2, row3, row4],
   };
 }
 
@@ -422,7 +442,7 @@ function buildWishlistModal(username: string): ModalBuilder {
       new ActionRowBuilder<ModalActionRowComponentBuilder>().addComponents(
         new TextInputBuilder()
           .setCustomId("wishlist")
-          .setLabel("Nomes separados por vírgula ($ = aceita superada)")
+          .setLabel("Nomes por linha (1 por linha)")
           .setStyle(TextInputStyle.Paragraph)
           .setPlaceholder("Nami, $Mai Sakurajima, $2B")
           .setRequired(false)
@@ -454,7 +474,7 @@ function buildGiroModal(username: string): ModalBuilder {
       new ActionRowBuilder<ModalActionRowComponentBuilder>().addComponents(
         new TextInputBuilder()
           .setCustomId("giro_interval")
-          .setLabel("Intervalo em SEGUNDOS (mínimo 10)")
+          .setLabel("Intervalo em segundos (ex: 40)")
           .setStyle(TextInputStyle.Short)
           .setValue("40")
           .setRequired(true)
@@ -486,10 +506,25 @@ function buildKLModal(username: string): ModalBuilder {
       new ActionRowBuilder<ModalActionRowComponentBuilder>().addComponents(
         new TextInputBuilder()
           .setCustomId("kl_interval")
-          .setLabel("Intervalo em SEGUNDOS (mínimo 10)")
+          .setLabel("Intervalo em segundos (ex: 65)")
           .setStyle(TextInputStyle.Short)
           .setValue("65")
           .setRequired(true)
+      )
+    );
+}
+
+function buildPasswordModal(username: string): ModalBuilder {
+  return new ModalBuilder()
+    .setCustomId(`system:password:${username}`)
+    .setTitle("Alterar Senha do Dashboard")
+    .addComponents(
+      new ActionRowBuilder<ModalActionRowComponentBuilder>().addComponents(
+        new TextInputBuilder()
+          .setCustomId("new_password")
+          .setLabel("Nova senha (deixe vazio para remover)")
+          .setStyle(TextInputStyle.Short)
+          .setRequired(false)
       )
     );
 }
