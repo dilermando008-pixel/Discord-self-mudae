@@ -149,3 +149,9 @@ id = "ThoRH1EQGx4qLH8MEsKyX"
 uri = "file://claimReactBot.zip"
 type = "unspecified"
 title = "claimReactBot.zip"
+
+[[outputs]]
+id = "3gMMofJ58VhVbg_H6VmFW"
+uri = "file://claimReactBot-docs.md"
+type = "text"
+title = "claimReactBot — Comandos e Funcionamento"
