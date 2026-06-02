@@ -155,3 +155,9 @@ id = "3gMMofJ58VhVbg_H6VmFW"
 uri = "file://claimReactBot-docs.md"
 type = "text"
 title = "claimReactBot — Comandos e Funcionamento"
+
+[[outputs]]
+id = "GTdaZIx_QvvBmDTgCwvKZ"
+uri = "file://autogiro-autokl.zip"
+type = "unspecified"
+title = "autogiro-autokl.zip (klBot.ts + bots.ts)"
