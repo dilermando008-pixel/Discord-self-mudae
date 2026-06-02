@@ -64,17 +64,31 @@ export async function saveSettings(username: string, patch: Partial<typeof userB
 
 // ── Toggle bot via API HTTP (garante que o bot em memória seja atualizado) ───
 export async function toggleBot(username: string, bot: string, enable: boolean) {
-  const token = await getApiToken();
-  const res = await fetch(`${API_URL}/api/bots/toggle`, {
-    method: "POST",
-    headers: authHeader(token),
-    body: JSON.stringify({ username, bot, enable }),
-  });
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`Toggle falhou: ${err}`);
+  // Mapa de bot name → coluna no DB
+  const colMap: Record<string, keyof typeof userBotStatusTable.$inferInsert> = {
+    autoGiro: "autoGiro",
+    autoClaim: "autoClaim",
+    autoKL: "autoKL",
+    autoReact: "autoReact",
+    autoSphere: "autoSphere",
+    autoSoul: "autoSoul",
+  };
+  const col = colMap[bot];
+  if (!col) throw new Error(`Bot desconhecido: ${bot}`);
+
+  await db.update(userBotStatusTable).set({ [col]: enable }).where(eq(userBotStatusTable.username, username));
+
+  // Notifica o api-server para atualizar o loop em memória (melhor esforço)
+  try {
+    const token = await getApiToken();
+    await fetch(`${API_URL}/api/bots/toggle`, {
+      method: "POST",
+      headers: authHeader(token),
+      body: JSON.stringify({ username, bot, enable }),
+    });
+  } catch {
+    // Ignora se o api-server não estiver disponível — DB já foi atualizado
   }
-  return res.json();
 }
 
 export async function saveConfig(username: string, key: string, value: string) {

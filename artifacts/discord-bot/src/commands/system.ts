@@ -34,7 +34,7 @@ export async function systemHandler(interaction: ChatInputCommandInteraction) {
   await interaction.deferReply({ ephemeral: true });
 
   const users = await getAllUsers();
-  const alts = users.filter((u) => u.username !== "Ban");
+  const alts = users;
 
   if (!alts.length) {
     await interaction.editReply({
@@ -91,14 +91,16 @@ export async function componentHandler(
     }
 
     // Toggle de bot (ligar/desligar)
+    // customId: system:toggle:botName:0or1:username
     if (action === "toggle") {
-      const [bot, stateStr] = rest;
+      const [bot, stateStr, ...usernameParts] = rest;
+      const toggleUsername = usernameParts.join(":") || username;
       const enable = stateStr === "1";
       await interaction.deferUpdate();
       try {
-        await toggleBot(username, bot, enable);
+        await toggleBot(toggleUsername, bot, enable);
       } catch {}
-      await interaction.editReply(await buildProfilePanel(username));
+      await interaction.editReply(await buildProfilePanel(toggleUsername));
       return;
     }
 
@@ -141,7 +143,7 @@ export async function componentHandler(
     // Voltar para seleção de perfil
     if (action === "back") {
       const users = await getAllUsers();
-      const alts = users.filter((u) => u.username !== "Ban");
+      const alts = users;
       const select = new StringSelectMenuBuilder()
         .setCustomId("system:select_profile")
         .setPlaceholder("Selecione um perfil...")
@@ -209,7 +211,7 @@ export async function modalHandler(interaction: ModalSubmitInteraction) {
       const cmd = interaction.fields.getTextInputValue("giro_command").trim();
       const intervalRaw = interaction.fields.getTextInputValue("giro_interval").trim();
       const channel = interaction.fields.getTextInputValue("giro_channel").trim().replace(/[<#>]/g, "");
-      const interval = Math.max(10000, parseInt(intervalRaw) * 1000 || 40000);
+      const interval = parseInt(intervalRaw) * 1000 || 40000;
       // Salva como giroChannelConfigs (multi-canal)
       const configs = [{ channelId: channel, command: cmd, interval }];
       await saveSettings(username, {
@@ -227,7 +229,7 @@ export async function modalHandler(interaction: ModalSubmitInteraction) {
       await saveSettings(username, {
         channelAutoKL: channel,
         klNumber: parseInt(numberRaw) || 12000,
-        klInterval: Math.max(10000, parseInt(intervalRaw) * 1000 || 65000),
+        klInterval: parseInt(intervalRaw) * 1000 || 65000,
       });
     }
   } catch (e: any) {
@@ -244,8 +246,15 @@ async function buildProfilePanel(username: string) {
     getStatus(username),
   ]);
 
-  const s = settings!;
-  const st = status!;
+  const s = settings ?? {
+    channelAutoGiro: "", channelAutoClaim: "", channelAutoReact: "", channelAutoKL: "",
+    channelAutoSphere: "", channelAutoSoul: "", giroCommand: "$wa", giroInterval: 40000,
+    klInterval: 65000, klNumber: 12000, kakeraTypes: "", wishlist: "", giroChannelConfigs: "[]",
+  };
+  const st = status ?? {
+    autoGiro: false, autoClaim: false, autoReact: false,
+    autoKL: false, autoSphere: false, autoSoul: false,
+  };
 
   const on = "🟢";
   const off = "🔴";

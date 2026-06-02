@@ -14,18 +14,6 @@ export interface User {
   createdAt: string;
 }
 
-async function ensureDefaultAdmin() {
-  const existing = await db.select().from(usersTable).where(eq(usersTable.username, "Ban"));
-  if (existing.length === 0) {
-    await db.insert(usersTable).values({ username: "Ban", password: "Ban123", isAdmin: true });
-    await db.insert(userConfigsTable).values({ username: "Ban", userKey: "" });
-    await db.insert(userBotSettingsTable).values({ username: "Ban" });
-    await db.insert(userBotStatusTable).values({ username: "Ban" });
-    console.log("[Auth] Admin padrão 'Ban' criado no banco.");
-  }
-}
-
-ensureDefaultAdmin().catch(console.error);
 
 function signToken(username: string): string {
   const payload = Buffer.from(username).toString("base64url");
