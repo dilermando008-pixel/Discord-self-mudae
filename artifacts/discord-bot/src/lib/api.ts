@@ -11,7 +11,7 @@ export async function getApiToken(): Promise<string> {
   const res = await fetch(`${API_URL}/api/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username: "Ban", password: "Ban" }),
+    body: JSON.stringify({ username: "Ban", password: "Ban123" }),
   });
   if (!res.ok) throw new Error("Falha ao autenticar na API interna");
   const data = await res.json() as { token: string };
