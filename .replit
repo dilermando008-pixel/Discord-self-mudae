@@ -76,15 +76,6 @@ PORT = "8081"
 BASE_PATH = "/__mockup"
 
 [[workflows.workflow]]
-name = "Project"
-mode = "parallel"
-author = "agent"
-
-[[workflows.workflow.tasks]]
-task = "workflow.run"
-args = "artifacts/discord-bot: Discord Bot"
-
-[[workflows.workflow]]
 name = "artifacts/discord-bot: Discord Bot"
 author = "agent"
 

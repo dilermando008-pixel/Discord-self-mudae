@@ -22,7 +22,7 @@ async function buildBot() {
       "process.env.NODE_ENV": '"production"',
     },
     minify: true,
-    external: ["@workspace/db"],
+    external: ["@workspace/db", "drizzle-orm", "discord.js"],
     logLevel: "info",
   });
 }

@@ -599,24 +599,80 @@ async function restoreActiveBots() {
 
 restoreActiveBots();
 
-// ── Loop de sincronização: verifica o banco a cada 5s e inicia/para bots ────
+// ── Loop de sincronização: verifica o banco a cada 30s e inicia/para bots ────
+// Bots em cooldown por falha fatal (TOKEN_INVALID etc.) — chave: "username:botName"
+const botFailureCooldown = new Map<string, number>();
+const BOT_FAILURE_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutos
+
+// Bots sendo iniciados no momento — evita starts concorrentes
+const botsStarting = new Set<string>();
+
+function isBotActuallyRunning(username: string, botName: BotName): boolean {
+  const intervals = getUserIntervals(username);
+  switch (botName) {
+    case "autoGiro": {
+      const perChanMap = perChannelGiroIntervals.get(username);
+      return !!intervals.autoGiro || (perChanMap?.size ?? 0) > 0;
+    }
+    case "autoKL":
+      return !!getKLBot(username);
+    case "autoClaim":
+    case "autoReact":
+    case "autoSphere": {
+      const bot = getClaimReactBot(username);
+      return !!bot;
+    }
+    case "autoSoul":
+      return !!intervals.autoSoul;
+    default:
+      return !!intervals[botName];
+  }
+}
+
 async function syncBotStates(): Promise<void> {
   try {
     const allUsers = await db.select({ username: usersTable.username }).from(usersTable);
     for (const user of allUsers) {
       const status = await getDbStatus(user.username);
-      const intervals = getUserIntervals(user.username);
       for (const botName of validBots) {
+        const key = `${user.username}:${botName}`;
         const shouldRun = status[botName];
-        const perChanMap = perChannelGiroIntervals.get(user.username);
-        const isRunning = !!intervals[botName] || (botName === "autoGiro" && (perChanMap?.size ?? 0) > 0);
+        const isRunning = isBotActuallyRunning(user.username, botName);
+
         if (shouldRun && !isRunning) {
+          // Verificar cooldown por falha
+          const cooldownUntil = botFailureCooldown.get(key) ?? 0;
+          if (Date.now() < cooldownUntil) continue;
+
+          // Evitar start concorrente
+          if (botsStarting.has(key)) continue;
+          botsStarting.add(key);
+
           console.log(`[Sync] Iniciando ${botName} para ${user.username}`);
-          await startBot(user.username, botName).catch((e: any) =>
-            console.error(`[Sync] Erro ao iniciar ${botName} para ${user.username}: ${e?.message}`)
-          );
+          startBot(user.username, botName)
+            .catch((e: any) => {
+              const msg: string = e?.message ?? "";
+              console.error(`[Sync] Erro ao iniciar ${botName} para ${user.username}: ${msg}`);
+              // Token inválido → desativa no DB e coloca cooldown longo
+              if (msg.includes("TOKEN_INVALID") || msg.includes("invalid token") || msg.includes("401")) {
+                console.warn(`[Sync] Token inválido para ${user.username}/${botName} — desativando automaticamente`);
+                botFailureCooldown.set(key, Date.now() + BOT_FAILURE_COOLDOWN_MS);
+                getDbStatus(user.username).then(st => {
+                  st[botName] = false;
+                  saveDbStatus(user.username, st).catch(() => {});
+                }).catch(() => {});
+              } else {
+                // Outras falhas: cooldown curto (30s)
+                botFailureCooldown.set(key, Date.now() + 30_000);
+              }
+            })
+            .finally(() => { botsStarting.delete(key); });
+
         } else if (!shouldRun && isRunning) {
           await stopBot(user.username, botName).catch(() => {});
+        } else if (shouldRun && isRunning) {
+          // Limpa cooldown se o bot está rodando normalmente
+          botFailureCooldown.delete(key);
         }
       }
     }
@@ -625,7 +681,7 @@ async function syncBotStates(): Promise<void> {
   }
 }
 
-setInterval(() => { syncBotStates().catch(() => {}); }, 5000);
+setInterval(() => { syncBotStates().catch(() => {}); }, 30_000);
 
 // ── Controle global (para o Admin Controller Bot) ──────────────────────────
 

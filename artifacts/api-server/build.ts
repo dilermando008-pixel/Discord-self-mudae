@@ -38,6 +38,9 @@ const allowlist = [
   "zod-validation-error",
 ];
 
+// Módulos nativos/opcionais que não devem ser bundlados
+const alwaysExternal = ["ffmpeg-static", "node-gyp", "cpu-features", "ssh2"];
+
 async function buildAll() {
   const distDir = path.resolve(__dirname, "dist");
   await rm(distDir, { recursive: true, force: true });
@@ -65,7 +68,7 @@ async function buildAll() {
       "process.env.NODE_ENV": '"production"',
     },
     minify: true,
-    external: externals,
+    external: [...externals, ...alwaysExternal],
     logLevel: "info",
   });
 }
